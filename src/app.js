@@ -63,13 +63,6 @@ const poof = () => `<svg class="poof" viewBox="0 0 120 132" aria-hidden="true">
 <g class="poof-eyes"><g class="poof-pupils"><circle cx="46" cy="84" r="7" fill="#14130f"/><circle cx="76" cy="84" r="7" fill="#14130f"/></g></g>
 </svg>`
 for (const n of document.querySelectorAll('[data-poof]')) n.innerHTML = poof()
-{
-  const icon = document.createElement('link')
-  icon.rel = 'icon'
-  icon.href = 'data:image/svg+xml,' + encodeURIComponent(poof().replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" ').replace('currentColor', '#1f3cff'))
-  document.head.append(icon)
-}
-
 window.addEventListener('pointermove', e => {
   const st = document.documentElement.style
   st.setProperty('--ex', ((e.clientX / innerWidth - 0.5) * 2).toFixed(2))

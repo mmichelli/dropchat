@@ -10,3 +10,7 @@ No server of its own: public Nostr relays only introduce the browsers to each ot
 
 Limits: no TURN relay, so two people behind strict networks may fail to connect. Firefox and Safari hold a
 received file in memory before saving; Chrome and Edge stream it to disk.
+
+## Icons and link preview
+
+`node assets.mjs` redraws the favicon, home-screen icons, `site.webmanifest` and the link-preview image (`og.png`) into `docs/`. Run it after changing the mascot or the headline.
