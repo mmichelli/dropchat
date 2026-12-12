@@ -212,6 +212,28 @@ aside h2 { font: 500 11.5px/1 var(--mono); letter-spacing: .08em; text-transform
 .poof-pupils { translate: calc(var(--ex, 0) * 6px) calc(var(--ey, 0) * 4px); transition: translate .15s; }
 @media (hover: hover) { .poof-pupils { animation: none; } }
 
+/* ---------- drag and drop ---------- */
+#dropzone { margin: 0 20px; border: 2.5px dashed var(--ink); border-radius: 20px; padding: 16px 20px; display: flex; align-items: center; gap: 16px; cursor: pointer; transition: background .2s, color .2s, border-color .2s, transform .2s var(--ease); }
+#dropzone .plus { flex: none; width: 52px; height: 52px; border-radius: 50%; background: var(--blue); color: #fff; display: grid; place-items: center; font: 500 34px/1 var(--display); padding-bottom: 4px; transition: transform .35s var(--ease), background .2s; }
+#dropzone .words { display: flex; flex-direction: column; }
+#dropzone b { font: 700 22px/1.15 var(--display); letter-spacing: -.01em; }
+#dropzone .words > span { color: var(--muted); font-size: 16px; }
+#dropzone:hover { background: var(--card); }
+#dropzone:hover .plus { transform: rotate(90deg); }
+#dropzone.over { background: var(--blue); border-color: var(--blue); color: #fff; transform: scale(1.01); }
+#dropzone.over .plus { background: var(--sun); color: var(--ink); }
+#dropzone.over .words > span { color: #fff; }
+.no-drag { display: none; }
+@media (hover: none) { .can-drag { display: none; } .no-drag { display: inline; } }
+#log:has(.hero) + #dropzone { display: none; }
+#dropveil, #landveil { position: absolute; inset: 0; background: var(--blue); color: #fff; display: flex; flex-direction: column; align-items: flex-start; justify-content: flex-end; padding: 40px; font: 800 clamp(56px, 11vw, 150px)/.9 var(--display); letter-spacing: -.05em; pointer-events: none; z-index: 5; animation: veilIn .25s var(--ease); }
+#landveil { position: fixed; z-index: 20; }
+#landveil small { font: 500 22px/1.3 var(--font); letter-spacing: 0; margin-top: 18px; }
+@keyframes veilIn { from { opacity: 0; transform: scale(1.03); } }
+#landing .starts { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; }
+#landing .ordrag { font-size: 18px; color: var(--muted); }
+@media (hover: none) { #landing .ordrag { display: none; } }
+
 /* ---------- plain and readable: large type, big targets, sentence-case labels ---------- */
 body { font-size: 18px; }
 button { min-height: 48px; padding: 10px 22px; font-size: 18px; }
@@ -235,7 +257,6 @@ aside h2 { font: 700 20px/1.2 var(--display); letter-spacing: -.01em; text-trans
 #people .nm { font-size: 18px; }
 .more { display: flex; flex-direction: column; gap: 12px; align-items: flex-start; }
 .tile .who { font: 600 14px var(--font); letter-spacing: 0; text-transform: none; padding: 4px 10px; }
-#composer #attach { background: var(--blue); color: #fff; }
 aside { background: var(--sun); border-left: 0; }
 aside .note { color: var(--ink); }
 aside input[type=text] { border-color: transparent; }
@@ -243,8 +264,6 @@ aside button:not(.primary) { background: var(--card); }
 aside button:not(.primary):hover { background: var(--ink); }
 #qr { border-color: transparent; }
 .poof-eyes { transform-origin: 60px 84px; }
-#composer #attach:hover { background: var(--ink); color: var(--paper); }
-#dropveil { font-size: clamp(44px, 8vw, 96px); }
 .hero { max-width: 520px; margin: 0 auto; padding: 8px 10px 20px; }
 .hero .poof-wave { width: 56px; }
 .hero h2 { font-size: clamp(32px, 4vw, 44px); }
@@ -271,7 +290,6 @@ aside button:not(.primary):hover { background: var(--ink); }
   header { padding: 10px 14px; gap: 10px; }
   #log, #composer { padding-left: 14px; padding-right: 14px; }
   #under { padding: 0 14px; }
-  #attach .lb { display: none; }
   #composer button { padding: 13px 16px; }
   .wire .pct { font-size: 96px; }
   aside { border-bottom: 0; }
@@ -283,20 +301,21 @@ aside button:not(.primary):hover { background: var(--ink); }
 <body>
 
 <section id="landing" hidden>
+  <div id="landveil" hidden>Let go.<small>We’ll open a room with your file ready and waiting.</small></div>
   <div class="top"><div class="brand"><span data-poof></span>drop<i>chat</i></div></div>
   <div class="split">
     <div class="pitch">
-      <h1><span>Send big files.</span><span class="l2">Chat.</span><span>Nothing is saved.</span></h1>
+      <h1><span>Send big files.</span><span class="l2">Have a natter.</span><span>Leave no trace.</span></h1>
       <ol class="how">
         <li>Start a room.</li>
-        <li>Send the link to the other person.</li>
-        <li>Chat and send files while you both keep the page open.</li>
+        <li>Send the link to whoever you like.</li>
+        <li>Chat and swap files. Shut the page and it all vanishes.</li>
       </ol>
-      <button class="primary start" id="start">Start a room <span class="arr">→</span></button>
+      <div class="starts"><button class="primary start" id="start">Start a room <span class="arr">→</span></button><span class="ordrag">or just drop a file on this page</span></div>
       <form class="row" id="joinForm">
-        <label for="joinInput">Did someone send you a link? Open it, or paste it here.</label>
+        <label for="joinInput">Been sent a link? Open it, or paste it here.</label>
         <input type="text" id="joinInput" placeholder="Paste the link" autocomplete="off">
-        <button type="submit">Join</button>
+        <button type="submit">Go in</button>
       </form>
     </div>
     <div class="art" aria-hidden="true"><i class="s1"></i><i class="s2"></i><i class="s3"></i><i class="s4"></i><i class="s5"></i><div class="poof-big" data-poof></div></div>
@@ -306,7 +325,7 @@ aside button:not(.primary):hover { background: var(--ink); }
 <section id="room" hidden>
   <header>
     <div class="brand"><span data-poof></span>drop<i>chat</i></div>
-    <div id="status"><span class="dot"></span><span id="statusLink" hidden></span><span id="statusText">Connecting…</span></div>
+    <div id="status"><span class="dot"></span><span id="statusLink" hidden></span><span id="statusText">Finding the room…</span></div>
     <div class="tools">
       <button id="callBtn">Video call</button>
       <button id="togglePanel">Invite</button>
@@ -317,27 +336,30 @@ aside button:not(.primary):hover { background: var(--ink); }
     <div id="chat">
       <div id="videos" hidden></div>
       <div id="log" aria-live="polite"></div>
+      <div id="dropzone" role="button" tabindex="0">
+        <span class="plus" aria-hidden="true">+</span>
+        <span class="words"><b><span class="can-drag">Drop files here</span><span class="no-drag">Tap to send files</span></b><span class="can-drag">or click to pick some. Any size, the bigger the better.</span></span>
+      </div>
       <div id="typing"></div>
       <form id="composer">
-        <button type="button" id="attach" title="Send files">+<span class="lb"> Add file</span></button>
         <input type="file" id="fileInput" multiple hidden>
-        <input type="text" id="text" placeholder="Write a message" autocomplete="off" aria-label="Message">
+        <input type="text" id="text" placeholder="Say something" autocomplete="off" aria-label="Message">
         <button class="primary" type="submit">Send</button>
       </form>
-      <div id="dropveil" hidden><span data-poof></span>Drop the file here</div>
+      <div id="dropveil" hidden>Let go.</div>
     </div>
     <aside id="panel">
       <div id="wires" hidden></div>
       <div class="invite">
-        <h2>Invite someone</h2>
-        <p class="note">Send this link to the other person. When they open it, they join you here.</p>
+        <h2>Bring someone in</h2>
+        <p class="note">Send them this link. The moment they open it, they’re in.</p>
         <input type="text" id="link" readonly aria-label="Room link">
         <div class="row"><button id="copy" class="primary">Copy link</button></div>
         <div id="qr" aria-label="QR code for the room link"></div>
-        <p class="note">Or point a phone camera at this square.</p>
+        <p class="note">Or point a phone camera at this.</p>
       </div>
       <div>
-        <h2>Who is here</h2>
+        <h2>In the room</h2>
         <ul id="people"></ul>
       </div>
       <div>
@@ -345,8 +367,8 @@ aside button:not(.primary):hover { background: var(--ink); }
         <input type="text" id="name" maxlength="32" autocomplete="off">
       </div>
       <div class="more">
-        <button id="screenBtn">Share my screen</button>
-        <p class="note">Only share the link with people you trust. Everything disappears when you close this page.</p>
+        <button id="screenBtn">Show my screen</button>
+        <p class="note">Only pass the link to people you trust. Close this page and everything is gone for good.</p>
       </div>
     </aside>
   </main>

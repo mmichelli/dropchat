@@ -34,22 +34,27 @@ await a.fill('#text', 'hello from A https://example.com'); await a.press('#text'
 await b.waitForSelector('.msg:not(.me) .bubble a')
 console.log('chat ok:', await b.textContent('.msg:not(.me) .bubble'))
 
+// drag and drop: a file dropped on the page is offered
+await a.evaluate(() => { const dt = new DataTransfer(); dt.items.add(new File(['dropped'], 'dropped.txt', {type: 'text/plain'})); for (const t of ['dragenter', 'dragover', 'drop']) window.dispatchEvent(new DragEvent(t, {dataTransfer: dt, bubbles: true, cancelable: true})) })
+await b.locator('.file .name', {hasText: 'dropped.txt'}).waitFor({timeout: 10000}); console.log('drop ok')
+await a.evaluate(() => { const dt = new DataTransfer(); dt.items.add(new File(['x'], 'x.txt')); window.dispatchEvent(new DragEvent('dragenter', {dataTransfer: dt})) }); await a.waitForTimeout(500); await a.screenshot({path: shots + '/veil.png'})
+await a.evaluate(() => { const dt = new DataTransfer(); dt.items.add(new File(['x'], 'x.txt')); window.dispatchEvent(new DragEvent('dragleave', {dataTransfer: dt})) }); await a.screenshot({path: shots + '/zone.png'})
 await a.setInputFiles('#fileInput', big)
-const save = b.locator('.file button.primary')
+const save = b.locator('.file', {hasText: 'big.bin'}).locator('button.primary')
 await save.waitFor()
 const t0 = Date.now()
-const [dl] = await Promise.all([b.waitForEvent('download', {timeout: 120000}), save.click().then(async () => { await b.waitForSelector('.wire'); await a.waitForSelector('.wire'); await b.waitForTimeout(250); await b.screenshot({path: shots + '/wire-b.png'}); await a.screenshot({path: shots + '/wire-a.png'}); await b.waitForTimeout(3200); await b.screenshot({path: shots + '/wire-mid.png'}); console.log('dbg', JSON.stringify(await b.evaluate(() => { const f = document.querySelector('.bar > i'); return [f.style.width, getComputedStyle(f).width, f.parentNode.getBoundingClientRect().width, document.querySelector('.file .state').textContent] }))) })])
+const [dl] = await Promise.all([b.waitForEvent('download', {timeout: 120000}), save.click().then(async () => { await b.waitForSelector('.wire'); await a.waitForSelector('.wire'); await b.waitForTimeout(250); await b.screenshot({path: shots + '/wire-b.png'}); await a.screenshot({path: shots + '/wire-a.png'}); await b.waitForTimeout(3200); await b.screenshot({path: shots + '/wire-mid.png'}) })])
 await b.waitForSelector('.wire.ok'); await b.waitForTimeout(900); await b.waitForTimeout(1200); await b.screenshot({path: shots + '/wire-done.png'})
 const got = shots + '/got.bin'
 await dl.saveAs(got)
 const secs = (Date.now() - t0) / 1000
 console.log('file ok:', sha(big) === sha(got), statSync(got).size, 'bytes in', secs.toFixed(1), 's', dl.suggestedFilename())
-console.log('receiver state:', await b.textContent('.file .state'), '| sender:', await a.textContent('.file .sendrow'))
+
 
 // empty file
 writeFileSync(shots + '/empty.txt', '')
 await a.setInputFiles('#fileInput', shots + '/empty.txt')
-const save2 = b.locator('.file button.primary', {hasText: /^Download$/})
+const save2 = b.locator('.file', {hasText: 'empty.txt'}).locator('button.primary')
 const [dl2] = await Promise.all([b.waitForEvent('download', {timeout: 20000}), save2.click()])
 await dl2.saveAs(shots + '/empty.out'); console.log('empty ok:', statSync(shots + '/empty.out').size === 0)
 
@@ -68,4 +73,7 @@ await c.screenshot({path: shots + '/c.png'})
 await b.close()
 await a.waitForFunction(() => [...document.querySelectorAll('.sys')].some(n => /left\./.test(n.textContent)), null, {timeout: 30000}).then(() => console.log('leave notice ok'))
 const l = await mk(); await l.goto('http://localhost:7448/'); await l.reload(); await l.screenshot({path: shots + '/landing.png'})
+const d = await mk(); await d.goto('http://localhost:7448/?relay=ws://localhost:7447'); await d.reload()
+await d.evaluate(() => { const dt = new DataTransfer(); dt.items.add(new File(['start'], 'start.txt')); for (const t of ['dragenter', 'dragover', 'drop']) window.dispatchEvent(new DragEvent(t, {dataTransfer: dt, bubbles: true, cancelable: true})) })
+await d.locator('#room .file .name', {hasText: 'start.txt'}).waitFor({timeout: 10000}); console.log('landing drop ok:', (await d.evaluate(() => location.hash)).length > 10)
 await browser.close(); srv.close(); process.exit(0)
