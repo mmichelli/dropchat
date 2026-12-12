@@ -71,12 +71,6 @@ input[type=text]::placeholder { color: var(--muted); }
 #landing .pitch { display: flex; flex-direction: column; gap: 26px; align-items: flex-start; }
 #landing h1 { font: 800 clamp(46px, 8.2vw, 124px)/.9 var(--display); letter-spacing: -.045em; margin: 0; }
 #landing h1 span { display: block; }
-#landing h1 span:first-child { white-space: nowrap; }
-#landing h1 .roll { display: inline-grid; font-weight: inherit; vertical-align: bottom; overflow: hidden; line-height: 1; height: 1em; padding-bottom: .16em; margin-bottom: -.11em; box-sizing: content-box; position: relative; top: .1em; }
-#landing h1 .roll i { grid-area: 1 / 1; font-style: normal; animation: roll 6s var(--ease) infinite; translate: 0 130%; }
-#landing h1 .roll i:nth-child(2) { animation-delay: 2s; }
-#landing h1 .roll i:nth-child(3) { animation-delay: 4s; }
-@keyframes roll { 0% { translate: 0 130%; } 7%, 33% { translate: 0 0; } 40%, 100% { translate: 0 -130%; } }
 #landing h1 .l2 { color: var(--blue); }
 #landing p { margin: 0; color: var(--muted); max-width: 44ch; font-size: 18px; }
 #landing .start { font: 700 22px/1 var(--display); padding: 20px 30px; display: inline-flex; align-items: center; gap: 14px; }
@@ -292,7 +286,7 @@ aside button:not(.primary):hover { background: var(--ink); }
   <div class="top"><div class="brand"><span data-poof></span>drop<i>chat</i></div></div>
   <div class="split">
     <div class="pitch">
-      <h1><span>Send big <b class="roll"><i>files.</i><i>photos.</i><i>videos.</i></b></span><span class="l2">Chat.</span><span>Nothing is saved.</span></h1>
+      <h1><span>Send big files.</span><span class="l2">Chat.</span><span>Nothing is saved.</span></h1>
       <ol class="how">
         <li>Start a room.</li>
         <li>Send the link to the other person.</li>
