@@ -1,0 +1,71 @@
+import {createRequire} from 'node:module'
+const {chromium} = createRequire(import.meta.url)('playwright')
+import {createServer} from 'node:http'
+import {readFileSync, writeFileSync, mkdirSync, statSync} from 'node:fs'
+import {createHash, randomBytes} from 'node:crypto'
+import {startRelay} from './relay.mjs'
+
+const shots = process.argv[2] || '/tmp/shots'
+mkdirSync(shots, {recursive: true})
+startRelay(7447)
+const srv = createServer((q, s) => { s.setHeader('content-type', 'text/html'); s.end(readFileSync('dist/index.html')) }).listen(7448)
+const big = shots + '/big.bin'
+writeFileSync(big, randomBytes(180 * 1024 * 1024 + 12345))
+const sha = p => createHash('sha256').update(readFileSync(p)).digest('hex')
+
+const browser = await chromium.launch({args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream']})
+const url = 'http://localhost:7448/?relay=ws://localhost:7447#testroom-abc123-xyz789'
+const mk = async (opts = {}) => {
+  const ctx = await browser.newContext({viewport: {width: 1200, height: 760}, acceptDownloads: true, ...opts})
+  const p = await ctx.newPage()
+  p.on('console', m => { if (m.type() === 'error' || m.type() === 'warning') console.log('[console]', m.text().slice(0, 300)) })
+  p.on('pageerror', e => console.log('[pageerror]', e.message))
+  // force the in-memory download path (the native save dialog cannot be driven headless)
+  await p.addInitScript(() => { delete window.showSaveFilePicker })
+  await p.goto(url)
+  return p
+}
+const a = await mk(), b = await mk()
+await a.waitForSelector('#status.live', {timeout: 60000})
+await b.waitForSelector('#status.live', {timeout: 60000})
+console.log('connected:', await a.textContent('#statusText'), '|', await b.textContent('#statusText'))
+
+await a.fill('#text', 'hello from A https://example.com'); await a.press('#text', 'Enter')
+await b.waitForSelector('.msg:not(.me) .bubble a')
+console.log('chat ok:', await b.textContent('.msg:not(.me) .bubble'))
+
+await a.setInputFiles('#fileInput', big)
+const save = b.locator('.file button.primary')
+await save.waitFor()
+const t0 = Date.now()
+const [dl] = await Promise.all([b.waitForEvent('download', {timeout: 120000}), save.click().then(async () => { await b.waitForSelector('.wire'); await a.waitForSelector('.wire'); await b.waitForTimeout(250); await b.screenshot({path: shots + '/wire-b.png'}); await a.screenshot({path: shots + '/wire-a.png'}); await b.waitForTimeout(3200); await b.screenshot({path: shots + '/wire-mid.png'}); console.log('dbg', JSON.stringify(await b.evaluate(() => { const f = document.querySelector('.bar > i'); return [f.style.width, getComputedStyle(f).width, f.parentNode.getBoundingClientRect().width, document.querySelector('.file .state').textContent] }))) })])
+await b.waitForSelector('.wire.ok'); await b.waitForTimeout(900); await b.waitForTimeout(1200); await b.screenshot({path: shots + '/wire-done.png'})
+const got = shots + '/got.bin'
+await dl.saveAs(got)
+const secs = (Date.now() - t0) / 1000
+console.log('file ok:', sha(big) === sha(got), statSync(got).size, 'bytes in', secs.toFixed(1), 's', dl.suggestedFilename())
+console.log('receiver state:', await b.textContent('.file .state'), '| sender:', await a.textContent('.file .sendrow'))
+
+// empty file
+writeFileSync(shots + '/empty.txt', '')
+await a.setInputFiles('#fileInput', shots + '/empty.txt')
+const save2 = b.locator('.file button.primary', {hasText: /^Download$/})
+const [dl2] = await Promise.all([b.waitForEvent('download', {timeout: 20000}), save2.click()])
+await dl2.saveAs(shots + '/empty.out'); console.log('empty ok:', statSync(shots + '/empty.out').size === 0)
+
+// call
+await a.click('#callBtn')
+await b.waitForSelector('.tile video', {timeout: 20000})
+await b.waitForFunction(() => document.querySelector('.tile video')?.videoWidth > 0, null, {timeout: 20000}).then(() => console.log('call video ok'), () => console.log('call video: no frames'))
+await a.screenshot({path: shots + '/a.png'}); await b.screenshot({path: shots + '/b.png'})
+await a.click('#callBtn')
+await b.waitForSelector('#videos', {state: 'hidden', timeout: 10000}).then(() => console.log('call end ok'))
+
+// late joiner sees offered file; leave notice
+const c = await mk({viewport: {width: 390, height: 780}})
+await c.waitForSelector('.file button.primary', {timeout: 60000}); console.log('late joiner sees offers:', await c.locator('.file').count())
+await c.screenshot({path: shots + '/c.png'})
+await b.close()
+await a.waitForFunction(() => [...document.querySelectorAll('.sys')].some(n => /left\./.test(n.textContent)), null, {timeout: 30000}).then(() => console.log('leave notice ok'))
+const l = await mk(); await l.goto('http://localhost:7448/'); await l.reload(); await l.screenshot({path: shots + '/landing.png'})
+await browser.close(); srv.close(); process.exit(0)
