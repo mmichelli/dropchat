@@ -71,6 +71,12 @@ input[type=text]::placeholder { color: var(--muted); }
 #landing .pitch { display: flex; flex-direction: column; gap: 26px; align-items: flex-start; }
 #landing h1 { font: 800 clamp(46px, 8.2vw, 124px)/.9 var(--display); letter-spacing: -.045em; margin: 0; }
 #landing h1 span { display: block; }
+#landing h1 span:first-child { white-space: nowrap; }
+#landing h1 .roll { display: inline-grid; font-weight: inherit; vertical-align: bottom; overflow: hidden; line-height: 1; height: 1em; padding-bottom: .16em; margin-bottom: -.11em; box-sizing: content-box; position: relative; top: .1em; }
+#landing h1 .roll i { grid-area: 1 / 1; font-style: normal; animation: roll 6s var(--ease) infinite; translate: 0 130%; }
+#landing h1 .roll i:nth-child(2) { animation-delay: 2s; }
+#landing h1 .roll i:nth-child(3) { animation-delay: 4s; }
+@keyframes roll { 0% { translate: 0 130%; } 7%, 33% { translate: 0 0; } 40%, 100% { translate: 0 -130%; } }
 #landing h1 .l2 { color: var(--blue); }
 #landing p { margin: 0; color: var(--muted); max-width: 44ch; font-size: 18px; }
 #landing .start { font: 700 22px/1 var(--display); padding: 20px 30px; display: inline-flex; align-items: center; gap: 14px; }
@@ -174,39 +180,32 @@ aside h2 { font: 500 11.5px/1 var(--mono); letter-spacing: .08em; text-transform
 #name { width: 100%; }
 .note { font-size: 13px; color: var(--muted); margin: 0; }
 
-/* ---------- live transfer card: a zipline between two people ---------- */
+/* ---------- live transfer card: the file moves as mass from one circle to the other ---------- */
 #wires { display: flex; flex-direction: column; gap: 12px; }
 #chat > #wires { padding: 12px 20px 0; }
-.wire { background: var(--card); border: 1px solid var(--line); border-radius: 20px; padding: 22px 22px 20px; animation: rise .4s var(--ease); }
-.wire .stage { position: relative; height: 78px; }
-.wire .stage > svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
-.wire .cord { fill: none; stroke: var(--ink); stroke-width: 1.5; stroke-linejoin: round; stroke-linecap: round; transition: stroke .4s; }
-.wire .stage .av { position: absolute; top: 0; width: 36px; height: 36px; font-size: 15px; border-radius: 50%; }
-.wire .stage .av.from { left: 0; }
-.wire .stage .av.to { right: 0; }
-.wire .rider { position: absolute; left: 0; top: 0; width: 34px; color: var(--blue); will-change: transform; transition: opacity .5s .5s; }
-.wire .rider .poof { transform-origin: 52% 3%; animation: swing 1.6s ease-in-out infinite alternate; }
-@keyframes swing { from { transform: rotate(-9deg); } to { transform: rotate(9deg); } }
-.wire .names { display: flex; justify-content: space-between; gap: 12px; font-size: 14px; color: var(--muted); margin-top: -34px; }
+.wire { --a: 120px; --b: 26px; background: var(--blue); color: #fff; border-radius: 24px; padding: 22px 22px 24px; transition: background .5s var(--ease), color .5s; animation: cardIn .5s var(--ease); overflow: hidden; }
+@keyframes cardIn { from { transform: translateY(40px) scale(.94); opacity: 0; } }
+.wire .stage { position: relative; height: 124px; }
+.wire .ball { position: absolute; top: 50%; border-radius: 50%; translate: 0 -50%; transition: width .5s cubic-bezier(.3, 1.5, .5, 1), height .5s cubic-bezier(.3, 1.5, .5, 1), background .5s; z-index: 1; }
+.wire .ball.from { left: 0; width: var(--a); height: var(--a); background: var(--pink); }
+.wire .ball.to { right: 0; width: var(--b); height: var(--b); background: var(--sun); }
+.wire .bit { position: absolute; top: 50%; left: 12%; width: 14px; height: 14px; margin-top: -7px; border-radius: 50%; background: #fff; animation: cross 1.4s cubic-bezier(.6, 0, .4, 1) infinite; }
+@keyframes cross { 0% { left: 12%; scale: .3; } 30%, 70% { scale: 1; } 100% { left: calc(88% - 14px); scale: .3; } }
+.wire .names { display: flex; justify-content: space-between; gap: 12px; font-size: 15px; font-weight: 600; margin-top: 8px; }
 .wire .names span { max-width: 45%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.wire .pct { font: 300 84px/.9 var(--display); letter-spacing: -.05em; font-variant-numeric: tabular-nums; margin: 34px 0 0 -3px; transition: color .4s; }
-.wire .pct sup { font-size: .3em; font-weight: 500; letter-spacing: 0; vertical-align: top; position: relative; top: .35em; margin-left: .12em; color: var(--muted); }
-.wire .fname { font-weight: 600; font-size: 18px; line-height: 1.3; overflow-wrap: anywhere; margin-top: 14px; }
-.wire .meta { font-size: 16px; color: var(--muted); min-height: 23px; }
-.wire .keep { font-size: 15.5px; margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line); display: flex; gap: 10px; align-items: baseline; }
-.wire .keep::before { content: ""; flex: none; width: 9px; height: 9px; border-radius: 50%; background: var(--sun); animation: pulse 1.4s ease-in-out infinite; }
-.wire.ok .cord { stroke: var(--green); }
-.wire.ok .pct { color: var(--green); }
-.wire.ok .rider { opacity: 0; }
-.wire.ok .av.to { animation: catch .5s var(--ease) .7s; }
-@keyframes catch { 40% { transform: scale(1.3); } }
-.wire.ok .keep::before { background: var(--green); animation: none; }
-.wire.bad .cord { stroke: var(--red); stroke-dasharray: 3 6; }
-.wire.bad .pct { color: var(--red); }
-.wire.bad .rider { transition: opacity .6s .2s; opacity: 0; }
-.wire.bad .rider .poof { animation: fall .8s cubic-bezier(.5, 0, 1, .6) forwards; }
-@keyframes fall { to { transform: translateY(70px) rotate(140deg); } }
-.wire.bad .keep::before { background: var(--red); animation: none; }
+.wire .pct { font: 800 124px/.82 var(--display); letter-spacing: -.07em; font-variant-numeric: tabular-nums; margin: 26px 0 0 -6px; }
+.wire .pct sup { font-size: .32em; letter-spacing: 0; vertical-align: top; position: relative; top: .14em; margin-left: .1em; }
+.wire .fname { font: 700 21px/1.2 var(--display); letter-spacing: -.01em; overflow-wrap: anywhere; margin-top: 18px; }
+.wire .meta { font-size: 16.5px; min-height: 24px; margin-top: 2px; }
+.wire .keep { font: 700 19px/1.2 var(--display); margin-top: 16px; padding-top: 14px; border-top: 2px solid currentColor; }
+.wire.ok { background: var(--sun); color: var(--ink); }
+.wire.ok .ball.to { background: var(--blue); }
+.wire.ok .ball.from { scale: 0; transition: scale .4s var(--ease); }
+.wire.bad { background: var(--red); }
+.wire.bad .ball.to { background: var(--ink); }
+.wire.ok .bit, .wire.bad .bit { display: none; }
+.wire.ok .pct, .wire.bad .pct { font-size: 82px; letter-spacing: -.05em; margin-left: -3px; animation: slam .45s var(--ease); }
+@keyframes slam { from { transform: translateY(30px); opacity: 0; } }
 
 /* ---------- the link between people, always visible in the header ---------- */
 #statusLink { display: inline-flex; align-items: center; gap: 0; }
@@ -215,7 +214,7 @@ aside h2 { font: 500 11.5px/1 var(--mono); letter-spacing: .08em; text-transform
 #statusLink .cord { width: 34px; height: 3px; margin: 0 8px 0 2px; background: repeating-linear-gradient(90deg, var(--green) 0 6px, transparent 6px 11px); background-size: 11px 3px; animation: cordRun .5s linear infinite; }
 @keyframes cordRun { to { background-position: 11px 0; } }
 #status.live .dot { display: none; }
-.sys.arrive { font: 600 19px/1.3 var(--font); color: var(--ink); padding: 10px 0 4px; }
+.sys.arrive { font: 800 clamp(28px, 3.6vw, 44px)/1 var(--display); letter-spacing: -.035em; color: var(--ink); padding: 16px 0 8px; animation: slam .5s var(--ease); }
 .poof-pupils { translate: calc(var(--ex, 0) * 6px) calc(var(--ey, 0) * 4px); transition: translate .15s; }
 @media (hover: hover) { .poof-pupils { animation: none; } }
 
@@ -242,7 +241,14 @@ aside h2 { font: 700 20px/1.2 var(--display); letter-spacing: -.01em; text-trans
 #people .nm { font-size: 18px; }
 .more { display: flex; flex-direction: column; gap: 12px; align-items: flex-start; }
 .tile .who { font: 600 14px var(--font); letter-spacing: 0; text-transform: none; padding: 4px 10px; }
-#composer #attach { background: var(--sun); color: var(--ink); }
+#composer #attach { background: var(--blue); color: #fff; }
+aside { background: var(--sun); border-left: 0; }
+aside .note { color: var(--ink); }
+aside input[type=text] { border-color: transparent; }
+aside button:not(.primary) { background: var(--card); }
+aside button:not(.primary):hover { background: var(--ink); }
+#qr { border-color: transparent; }
+.poof-eyes { transform-origin: 60px 84px; }
 #composer #attach:hover { background: var(--ink); color: var(--paper); }
 #dropveil { font-size: clamp(44px, 8vw, 96px); }
 .hero { max-width: 520px; margin: 0 auto; padding: 8px 10px 20px; }
@@ -273,7 +279,8 @@ aside h2 { font: 700 20px/1.2 var(--display); letter-spacing: -.01em; text-trans
   #under { padding: 0 14px; }
   #attach .lb { display: none; }
   #composer button { padding: 13px 16px; }
-  .wire .pct { font-size: 64px; margin-top: 26px; }
+  .wire .pct { font-size: 96px; }
+  aside { border-bottom: 0; }
 }
 @media (min-width: 761px) { #togglePanel { display: none; } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
@@ -285,7 +292,7 @@ aside h2 { font: 700 20px/1.2 var(--display); letter-spacing: -.01em; text-trans
   <div class="top"><div class="brand"><span data-poof></span>drop<i>chat</i></div></div>
   <div class="split">
     <div class="pitch">
-      <h1><span>Send big files.</span><span class="l2">Chat.</span><span>Nothing is saved.</span></h1>
+      <h1><span>Send big <b class="roll"><i>files.</i><i>photos.</i><i>videos.</i></b></span><span class="l2">Chat.</span><span>Nothing is saved.</span></h1>
       <ol class="how">
         <li>Start a room.</li>
         <li>Send the link to the other person.</li>

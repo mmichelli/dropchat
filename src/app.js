@@ -54,29 +54,13 @@ const avatar = (id, name) => {
   av.textContent = (name || '?').trim()[0]?.toUpperCase() || '?'
   return av
 }
-const confetti = at => {
-  if (!at || matchMedia('(prefers-reduced-motion: reduce)').matches) return
-  const r = at.getBoundingClientRect()
-  for (let i = 0; i < 14; i++) {
-    const c = document.createElement('i')
-    c.className = 'confetti'
-    c.style.cssText = `left:${r.left + r.width / 2}px;top:${r.top + r.height / 2}px;background:${['#1f3cff', '#ff4a2b', '#ffc21a', '#ffb8d9', '#14130f'][i % 5]};${['border-radius:50%', '', 'clip-path:polygon(50% 0,100% 100%,0 100%)'][i % 3]}`
-    document.body.append(c)
-    const a = Math.random() * Math.PI * 2, d = 70 + Math.random() * 130
-    c.animate(
-      [{transform: 'translate(0,0) rotate(0)', opacity: 1}, {transform: `translate(${Math.cos(a) * d}px, ${Math.sin(a) * d + 90}px) rotate(${Math.random() * 720}deg)`, opacity: 0}],
-      {duration: 900 + Math.random() * 500, easing: 'cubic-bezier(.2,.7,.3,1)'}
-    ).onfinish = () => c.remove()
-  }
-}
 const pick = a => a[Math.floor(Math.random() * a.length)]
 
 // ---------- Poof, the mascot: a droplet that is also a little ghost ----------
 
 const poof = () => `<svg class="poof" viewBox="0 0 120 132" aria-hidden="true">
 <path d="M62 4 C54 22 18 52 18 88 L18 118 Q28.5 132 39 118 Q49.5 104 60 118 Q70.5 132 81 118 Q91.5 104 102 118 L102 88 C102 54 70 26 62 4 Z" fill="currentColor"/>
-<g class="poof-eyes"><circle cx="44" cy="80" r="12" fill="#fffdf8"/><circle cx="76" cy="80" r="12" fill="#fffdf8"/><g class="poof-pupils"><circle cx="46" cy="81" r="5.5" fill="#14130f"/><circle cx="78" cy="81" r="5.5" fill="#14130f"/></g></g>
-<path d="M53 104 H67" fill="none" stroke="#14130f" stroke-width="4" stroke-linecap="round"/>
+<g class="poof-eyes"><g class="poof-pupils"><circle cx="46" cy="84" r="7" fill="#14130f"/><circle cx="76" cy="84" r="7" fill="#14130f"/></g></g>
 </svg>`
 for (const n of document.querySelectorAll('[data-poof]')) n.innerHTML = poof()
 {
@@ -384,61 +368,45 @@ async function enterRoom(secret) {
     const who = id => (id === myId ? 'You' : nameOf(id))
     const node = el('div', 'wire')
 
-    // A zipline between the two people. The drop hangs from the cord and rides across as the file moves.
+    // Two circles: the sender's shrinks while the receiver's grows, so the file visibly moves from one person to the other.
     const stage = el('div', 'stage')
-    stage.innerHTML = '<svg aria-hidden="true"><path class="cord"/></svg>'
-    const cord = stage.querySelector('path')
-    const rider = el('div', 'rider')
-    rider.innerHTML = poof()
-    const fromAv = avatar(fromId, sending ? myName : nameOf(fromId))
-    const toAv = avatar(toId, toId === myId ? myName : nameOf(toId))
-    fromAv.classList.add('from')
-    toAv.classList.add('to')
+    const a = el('div', 'ball from')
+    const b = el('div', 'ball to')
+    stage.append(a, b)
+    for (let i = 0; i < 4; i++) {
+      const bit = el('i', 'bit')
+      bit.style.animationDelay = `${-i * 0.35}s`
+      stage.append(bit)
+    }
     const names = el('div', 'names')
     names.append(el('span', null, who(fromId)), el('span', null, who(toId)))
-    stage.append(fromAv, toAv, rider)
-
     const pct = el('div', 'pct')
     const num = el('span', null, '0')
     pct.append(num, el('sup', null, '%'))
     const fname = el('div', 'fname', fileName)
     const meta = el('div', 'meta', 'Starting…')
-    const keep = el('div', 'keep', 'Keep this page open until it is done.')
+    const keep = el('div', 'keep', 'Keep this page open.')
     node.append(stage, names, pct, fname, meta, keep)
     host.append(node)
     host.hidden = false
-
-    let target = 0, shown = 0, sag = 1, taut = false
-    const draw = () => {
-      const w = stage.clientWidth
-      if (!w) return
-      const x0 = 18, x1 = w - 18, y0 = 18
-      const x = x0 + shown * (x1 - x0)
-      const y = y0 + sag * (7 + 20 * Math.sin(Math.PI * shown))
-      cord.setAttribute('d', `M${x0} ${y0} L${x.toFixed(1)} ${y.toFixed(1)} L${x1} ${y0}`)
-      rider.style.transform = `translate(${(x - 17).toFixed(1)}px, ${y.toFixed(1)}px)`
+    const place = f => {
+      f = Math.max(0, Math.min(1, f))
+      node.style.setProperty('--a', (26 + 94 * Math.sqrt(1 - f)).toFixed(1) + 'px')
+      node.style.setProperty('--b', (26 + 94 * Math.sqrt(f)).toFixed(1) + 'px')
+      return f
     }
-    const loop = () => {
-      shown += (target - shown) * 0.1
-      sag += ((taut ? 0 : 1) - sag) * 0.12
-      draw()
-      if (node.isConnected) requestAnimationFrame(loop)
-    }
-    requestAnimationFrame(loop)
-
+    place(0)
     return {
       set(f, text) {
-        target = Math.max(0, Math.min(1, f))
-        num.textContent = Math.floor(target * 100)
+        num.textContent = Math.floor(place(f) * 100)
         meta.textContent = text.split(' · ').slice(1).join(' · ').replace(/^a/, 'A') || (sending ? 'Sending' : 'Receiving')
       },
       done(ok, text) {
         node.classList.add(ok ? 'ok' : 'bad')
-        taut = true
-        if (ok) target = 1
-        pct.textContent = ok ? 'Done' : 'Stopped'
+        if (ok) place(1)
+        pct.textContent = ok ? 'Done.' : 'Stopped.'
         meta.textContent = text
-        keep.textContent = ok ? 'Nothing was saved anywhere in between.' : 'This file did not finish.'
+        keep.textContent = ok ? 'Nothing was saved in between.' : 'This file did not finish.'
         setTimeout(() => { node.remove(); host.hidden = !host.children.length }, ok ? 7000 : 9000)
       }
     }
@@ -647,7 +615,7 @@ async function enterRoom(secret) {
           save.textContent = ok ? 'Download again' : 'Try again'
           r.ui(text, ok ? 'ok' : 'bad')
           r.wire.done(ok, ok ? 'It has arrived.' : text)
-          if (ok) { ctl.done = true; confetti(card) }
+          if (ok) ctl.done = true
           if (url) {
             const a = el('a')
             a.href = url
