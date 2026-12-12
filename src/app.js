@@ -144,7 +144,9 @@ async function enterRoom(secret, firstFiles = []) {
     if (stick) log.scrollTop = log.querySelector('.hero') ? 0 : log.scrollHeight
     return node
   }
-  const sys = (text, bad) => append(el('div', 'sys' + (bad ? ' bad' : ''), text))
+  const sys = (text, bad) => { const n = el('div', 'sys' + (bad ? ' bad' : ''), text); if (bad) n.setAttribute('role', 'alert'); return append(n) }
+  // Spoken by screen readers only: transfers start and finish here, without the running percentage.
+  const announce = text => { $('announce').textContent = ''; setTimeout(() => { $('announce').textContent = text }, 60) }
 
   if (!window.RTCPeerConnection) {
     setStatus('dead', 'This browser isn’t up to it')
@@ -415,6 +417,7 @@ async function enterRoom(secret, firstFiles = []) {
     node.append(stage, names, pct, fname, meta, keep)
     host.append(node)
     host.hidden = false
+    announce(sending ? `Sending ${fileName} to ${who(toId)}. Keep this page open.` : `Receiving ${fileName} from ${who(fromId)}. Keep this page open.`)
     const place = f => {
       f = Math.max(0, Math.min(1, f))
       node.style.setProperty('--a', (26 + 94 * Math.sqrt(1 - f)).toFixed(1) + 'px')
@@ -432,6 +435,7 @@ async function enterRoom(secret, firstFiles = []) {
         if (ok) place(1)
         pct.textContent = ok ? 'Sorted.' : 'Stopped.'
         meta.textContent = text
+        announce(ok ? `${fileName} ${sending ? 'was delivered' : 'has arrived'}.` : `${fileName} stopped. ${text}`)
         keep.textContent = ok ? 'Straight across. No copy kept anywhere.' : 'It didn’t make it.'
         setTimeout(() => { node.remove(); host.hidden = !host.children.length }, ok ? 7000 : 9000)
       }
@@ -843,7 +847,9 @@ async function enterRoom(secret, firstFiles = []) {
     setTimeout(() => { $('copy').textContent = 'Copy link' }, 1500)
   }
   $('link').onfocus = () => $('link').select()
-  $('togglePanel').onclick = () => $('panel').classList.toggle('closed')
+  const panelState = () => $('togglePanel').setAttribute('aria-expanded', String(getComputedStyle($('panel')).display !== 'none'))
+  $('togglePanel').onclick = () => { $('panel').classList.toggle('closed'); panelState() }
+  panelState()
 
   if (firstFiles.length) offerFiles(firstFiles)
 
