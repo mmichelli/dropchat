@@ -28,6 +28,7 @@ a { color: var(--blue); text-underline-offset: 3px; }
 .card h3 { font: 700 22px/1.2 var(--display); margin: 0 0 6px; }
 .inspired { border: 0; background: var(--sun); }
 .meta { font: 500 13px var(--mono); color: var(--muted); margin: 0 0 10px; overflow-wrap: anywhere; }
+code { font: .9em var(--mono); }
 details { margin-top: 10px; }
 summary { cursor: pointer; font-weight: 600; }
 pre { white-space: pre-wrap; font: 12.5px/1.5 var(--mono); background: var(--paper); border-radius: 12px; padding: 14px; margin: 10px 0 0; max-height: 360px; overflow: auto; }
@@ -46,6 +47,13 @@ footer { margin-top: 56px; color: var(--muted); font-size: 15px; }
   <p class="meta">by David Völgyes · BSD-3-Clause · <a href="https://github.com/dvolgyes/peerjet">github.com/dvolgyes/peerjet</a></p>
   <p>Printer sharing through the browser, peer to peer, in the spirit of the late Google Cloud Print: open a page next to a printer, and other devices send it files to print. Dropchat’s “Share my printer” follows its lead: the person at the printer sees every request and presses Print themselves, the file’s bytes are checked before it prints, and the browser’s own viewer prints it from an off-screen frame.</p>
   <p>Dropchat contains no PeerJet code; the ideas are PeerJet’s.</p>
+</div>
+<div class="card inspired">
+  <h3><a href="https://dvolgyes.github.io/pfs/">PFS (peer-file-send)</a></h3>
+  <p class="meta">by David Völgyes · MIT · <a href="https://github.com/dvolgyes/pfs">github.com/dvolgyes/pfs</a></p>
+  <p>Ad hoc file sharing with no account and no server in the middle: open a file, get a QR code or a link, and when the other person opens it, the file goes straight from one device to the other over a WebRTC data channel, after they see its name and size and say yes. It has a one-line <code>npx</code> command line too, so a computer can send to a friend’s phone. The same idea is at the heart of Dropchat, and PFS, like Dropchat, is built on Trystero.</p>
+  <p>The problem both set out to solve is the one in <a href="https://xkcd.com/949/">xkcd 949, “File Transfer”</a>, by Randall Munroe: sending a file to someone is still harder than it should be.</p>
+  <p>Dropchat contains no PFS code.</p>
 </div>
 
 <h2>Code in this page</h2>
