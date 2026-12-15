@@ -8,6 +8,7 @@ No server of its own: public Nostr relays only introduce the browsers to each ot
 - `npm install && node build.mjs` rebuilds it from `src/`, along with `docs/credits.html`: the inspiration (PFS for file sharing, PeerJet for printing), and every package in the bundle with its licence, read from `node_modules`.
 - `node test/e2e.mjs` runs a two-browser test against a local relay (needs Playwright).
 - `node test/print.mjs` runs the printing flow in two browsers.
+- `node test/transfer.mjs` runs the order-sensitive cases with a slow disk: a small last piece, a file taken back mid-transfer, staying on the page, and a long chat message.
 - Append `?relay=wss://your-relay.example` to use your own Nostr relay instead of the public ones.
 
 Limits: no TURN relay, so two people behind strict networks may fail to connect. Firefox and Safari hold a
@@ -27,9 +28,20 @@ those clicks.
 
 ## Specification
 
-`tla/Printing.tla` is a TLA+ specification of the printing protocol: the messages, every button of the person at the
-printer, and a connection that drops and comes back. `tla/check.sh` runs the TLC model checker on it (needs Java and
-`tla2tools.jar` from <https://github.com/tlaplus/tlaplus/releases>; set `TLA2TOOLS` to its path). It checks that the
-sender is told "printed" only after the person at the printer confirmed it, that a request never outlives its file or
-the sharing of the printer, that every request gets an answer, and that an offered file is reachable again after a
-reconnect. Four `Bug_*.cfg` mutants each remove one rule and must fail.
+`tla/` holds TLA+ specifications of the three protocols, checked with the TLC model checker:
+
+- `Chat.tla`: messages and names. Messages show in the order written, each at most once; the name shown is the sender's.
+- `Transfer.tla`: offer, download, cancel, take back. A saved file is whole and in order; every download ends; nothing is
+  sent that nobody waits for; a file taken back is not delivered afterwards.
+- `Printing.tla`: sharing a printer and asking it to print. "Printed" is only said after the person at the printer
+  confirmed it; a request never outlives its file or the sharing; every request gets an answer.
+
+All three model the connection as Trystero 0.27 really behaves (read from its source): the connection can die and come
+back, each side notices by itself, what was on its way is lost, a small message can overtake a large one, and a small
+last piece can still wait for the disk when "that was all" arrives. Each rule of the code has a `*_*.cfg` mutant that
+takes it out and must fail. `tla/check.sh` runs everything (needs Java and `tla2tools.jar` from
+<https://github.com/tlaplus/tlaplus/releases>; set `TLA2TOOLS` to its path).
+
+Left out of the models: rooms of three or more (each pair is modelled on its own), the typing notice, calls and screen
+sharing, and the bytes of the file-type check. Known and unchanged: chat has no receipts, so a message that is on its
+way when the connection dies is lost without the writer being told.

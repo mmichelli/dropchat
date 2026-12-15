@@ -150,6 +150,12 @@ async function enterRoom(secret, firstFiles = []) {
 
   // ---------- join ----------
 
+  // The library leaves the room on beforeunload. Listeners run in the order they were added, so this one is added
+  // before the room is joined: while a transfer runs it asks first, and keeps the library's listener from running.
+  // If the page then really goes, pagehide leaves the room.
+  let busy = () => false
+  window.addEventListener('beforeunload', e => { if (busy()) { e.preventDefault(); e.returnValue = ''; e.stopImmediatePropagation() } })
+
   const relayParam = new URLSearchParams(location.search).getAll('relay')
   const roomId = (await sha256hex('dropchat-room:' + secret)).slice(0, 40)
   let room
@@ -348,8 +354,9 @@ async function enterRoom(secret, firstFiles = []) {
     say(bubble('', true, Date.now()), text)
     log.scrollTop = log.scrollHeight
     if (!peers.size) sys('Nobody else is here yet, so that went to nobody.')
-    else A.msg.send({text}).catch(() => sys('That one may not have got through.', true))
+    else msgQueue = msgQueue.then(() => A.msg.send({text})).catch(() => sys('That one may not have got through.', true))
   }
+  let msgQueue = Promise.resolve()
 
   const typers = new Map()
   let lastTyping = 0
@@ -550,14 +557,14 @@ async function enterRoom(secret, firstFiles = []) {
       pr.bar.remove()
       const why =
         ac.taken ? 'You took it back.' :
-        e?.kind === 'aborted' ? `${who} cancelled.` :
+        e?.kind === 'aborted' || e?.kind === 'rejected' ? `${who} cancelled.` :
         e?.kind === 'disconnected' ? `${who} left before it finished.` :
         e?.name === 'NotReadableError' || e?.name === 'NotFoundError' ? 'That file has moved or changed on your computer. Add it again.' :
         `Couldn’t get it to ${who}.`
       pr.lab.textContent = why
       w.done(false, why)
       if (ac.taken) quiet(A.fin.send({t, ok: false, why: 'The sender took this file back.'}, {target: peerId}))
-      else if (e?.kind !== 'aborted' && e?.kind !== 'disconnected') quiet(A.fin.send({t, ok: false, why: 'The sender’s computer couldn’t read the file.'}, {target: peerId}))
+      else if (e?.kind !== 'aborted' && e?.kind !== 'rejected' && e?.kind !== 'disconnected') quiet(A.fin.send({t, ok: false, why: 'The sender’s computer couldn’t read the file.'}, {target: peerId}))
     } finally {
       sends.delete(t)
     }
@@ -653,7 +660,7 @@ async function enterRoom(secret, firstFiles = []) {
     ctl.pull = (sink, after) => {
       const t = crypto.randomUUID()
       const r = {
-        t, info, peerId, sink, after, got: 0, shown: 0, chain: Promise.resolve(), over: false, rate: meter(info.size),
+        t, info, peerId, sink, after, got: 0, gates: 0, fin: false, shown: 0, chain: Promise.resolve(), over: false, rate: meter(info.size),
         ui(text, cls) { state.className = 'state' + (cls ? ' ' + cls : ''); state.textContent = text },
         progress(done) {
           if (done < r.shown) return
@@ -730,7 +737,9 @@ async function enterRoom(secret, firstFiles = []) {
   A.piece.onReceive(async ({metadata, peerId}) => {
     const r = recvs.get(metadata?.t)
     if (!r || r.peerId !== peerId) return false
+    r.gates++
     await r.chain
+    if (r.over) r.gates--
     return !r.over
   })
   A.piece.onReceiveProgress((p, {metadata}) => {
@@ -744,18 +753,27 @@ async function enterRoom(secret, firstFiles = []) {
       .then(() => r.sink.write(bytes))
       .then(() => {
         r.got += bytes.byteLength
+        r.gates--
         r.progress(r.got)
         if (r.got > r.info.size) failRecv(r, 'Something odd came through, so we stopped.')
+        else settleRecv(r)
       })
       .catch(() => failRecv(r, 'Couldn’t save it. Is your disk full?'))
   })
+  // The sender's "that was all" can be handled before a small last piece is through its gate (a small message is not
+  // held back behind one that waits), so the count is judged only once no piece is on its way in.
+  function settleRecv(r) {
+    if (!r.fin || r.over) return
+    if (r.got === r.info.size) finishRecv(r)
+    else if (r.gates <= 0) failRecv(r, 'Only part of it arrived.')
+  }
   A.fin.onMessage((data, {peerId}) => {
     const r = recvs.get(String(data?.t))
     if (!r || r.peerId !== peerId) return
     if (!data.ok) return failRecv(r, String(data.why || 'The sender stopped it.').slice(0, 200), true)
     r.chain.then(() => {
-      if (r.got === r.info.size) finishRecv(r)
-      else failRecv(r, 'Only part of it arrived.')
+      r.fin = true
+      settleRecv(r)
     })
   })
 
@@ -1083,8 +1101,7 @@ async function enterRoom(secret, firstFiles = []) {
 
   if (firstFiles.length) offerFiles(firstFiles)
 
-  const busy = () => recvs.size > 0 || sends.size > 0 || jobs.size > 0
-  window.addEventListener('beforeunload', e => { if (busy()) { e.preventDefault(); e.returnValue = '' } })
+  busy = () => recvs.size > 0 || sends.size > 0 || jobs.size > 0
   window.addEventListener('pagehide', () => { quiet(room.leave()) })
   $('leave').onclick = async () => {
     if (busy() && !confirm('A file is still on its way. Leave now and it stops. Leave anyway?')) return

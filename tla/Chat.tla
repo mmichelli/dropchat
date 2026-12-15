@@ -6,82 +6,114 @@
 (* `ch` is the ordered channel from S to R.  Its messages are the         *)
 (* Trystero actions `msg` (here with a number, to tell them apart) and    *)
 (* `hello` (the name of S).  S sends `hello` when R joins and when S      *)
-(* changes its name.  R forgets S when the connection drops, and calls a  *)
-(* new peer "Someone" (name 0) until its `hello` arrives.  A message      *)
-(* written while nobody is there goes to nobody, and S is told so.        *)
+(* changes its name.  R forgets S when it sees S leave, and calls a peer  *)
+(* that joins "Someone" (name 0) until its `hello` arrives.  A message    *)
+(* written while S sees nobody goes to nobody, and S is told so.          *)
 (*                                                                         *)
-(* `Bug` takes one rule out: "nohello" (no `hello` on join) or "replay"   *)
-(* (S sends its last message again after a reconnect).                    *)
+(* The connection is as Trystero gives it.  A long message (over about    *)
+(* 16 kB, `big`) goes in chunks, and a small message sent before it is    *)
+(* through can arrive first.  So S sends each chat message only when the  *)
+(* one before has gone out; a `hello` does not wait, and may pass a long  *)
+(* message.  Sending tells S nothing about arrival: a message that is on  *)
+(* its way when the connection dies, or that S sends before it has seen   *)
+(* R leave, is lost, and S is not told (`lost`).  Each side finds out by  *)
+(* itself that the other is gone, and sees it join again, with the same   *)
+(* id, only after it saw it leave.                                         *)
+(*                                                                         *)
+(* `Bug` takes one rule out: "nohello" (no `hello` on join), "replay" (S  *)
+(* sends its last message again after a reconnect) or "rush" (S does not  *)
+(* wait for a long message to go out before it sends the next).           *)
 (***************************************************************************)
 EXTENDS Naturals, Sequences
 
 CONSTANTS MaxMsgs, MaxNames, MaxDrops, Bug
 
 VARIABLES
-    up,      \* the connection is up
+    link,    \* the connection is alive
+    sSees,   \* S: R is in the room
+    rSees,   \* R: S is in the room
     ch,      \* S to R
     sent,    \* S: messages written
     name,    \* S: its name, 1..MaxNames
     rname,   \* R: the name it shows for S; 0 is "Someone"
     log,     \* R: the messages it shows, in order
     told,    \* history: messages that S's page marked "went to nobody"
-    lost,    \* history: messages that were on the way when the connection dropped
+    lost,    \* history: messages that went out and can never arrive
     drops
 
-vars == <<up, ch, sent, name, rname, log, told, lost, drops>>
+vars == <<link, sSees, rSees, ch, sent, name, rname, log, told, lost, drops>>
 
-Msg(n) == [k |-> "msg", v |-> n]
-Hello(n) == [k |-> "hello", v |-> n]
+Msg(n, big) == [k |-> "msg", v |-> n, big |-> big]
+Hello(n) == [k |-> "hello", v |-> n, big |-> FALSE]
 InLog(n) == \E i \in 1..Len(log) : log[i] = n
 OnWay(k) == \E i \in 1..Len(ch) : ch[i].k = k
+Without(q, j) == SubSeq(q, 1, j - 1) \o SubSeq(q, j + 1, Len(q))
+Out(msgs) == IF sSees /\ link THEN ch \o msgs ELSE ch
 
 Init ==
-    /\ up = TRUE /\ ch = <<Hello(1)>>
+    /\ link = TRUE /\ sSees = TRUE /\ rSees = TRUE /\ ch = <<Hello(1)>>
     /\ sent = 0 /\ name = 1 /\ rname = 0 /\ log = <<>>
     /\ told = {} /\ lost = {} /\ drops = 0
 
-\* "Send": the page always shows the message to S; it goes out only if someone is there.
+\* "Send": the page always shows the message to S; it goes out only if S sees someone.
 Say ==
     /\ sent < MaxMsgs
     /\ sent' = sent + 1
-    /\ ch' = IF up THEN Append(ch, Msg(sent + 1)) ELSE ch
-    /\ told' = IF up THEN told ELSE told \cup {sent + 1}
-    /\ UNCHANGED <<up, name, rname, log, lost, drops>>
+    /\ \E big \in BOOLEAN : ch' = Out(<<Msg(sent + 1, big)>>)
+    /\ told' = IF sSees THEN told ELSE told \cup {sent + 1}
+    /\ lost' = IF sSees /\ ~link THEN lost \cup {sent + 1} ELSE lost
+    /\ UNCHANGED <<link, sSees, rSees, name, rname, log, drops>>
 
 Rename ==
     /\ name < MaxNames
     /\ name' = name + 1
-    /\ ch' = IF up THEN Append(ch, Hello(name + 1)) ELSE ch
-    /\ UNCHANGED <<up, sent, rname, log, told, lost, drops>>
+    /\ ch' = Out(<<Hello(name + 1)>>)
+    /\ UNCHANGED <<link, sSees, rSees, sent, rname, log, told, lost, drops>>
 
-Recv ==
-    /\ ch # <<>>
-    /\ LET m == Head(ch)
-       IN  /\ ch' = Tail(ch)
+\* R handles message j.  A `hello` may pass long messages; with Bug = "rush" a small chat message may too.
+RecvAt(j) ==
+    /\ LET m == ch[j]
+       IN  /\ j = 1 \/ (/\ ~m.big
+                        /\ m.k = "hello" \/ Bug = "rush"
+                        /\ \A k \in 1..(j - 1) : ch[k].big)
+           /\ ch' = Without(ch, j)
            /\ rname' = IF m.k = "hello" THEN m.v ELSE rname
            /\ log' = IF m.k = "msg" THEN Append(log, m.v) ELSE log
-    /\ UNCHANGED <<up, sent, name, told, lost, drops>>
+    /\ UNCHANGED <<link, sSees, rSees, sent, name, told, lost, drops>>
+
+Recv == \E j \in 1..Len(ch) : RecvAt(j)
+
+SLeave ==
+    /\ sSees /\ ~link
+    /\ sSees' = FALSE
+    /\ UNCHANGED <<link, rSees, ch, sent, name, rname, log, told, lost, drops>>
+
+RLeave ==
+    /\ rSees /\ ~link
+    /\ rSees' = FALSE
+    /\ UNCHANGED <<link, sSees, ch, sent, name, rname, log, told, lost, drops>>
 
 Drop ==
-    /\ up /\ drops < MaxDrops
+    /\ link /\ drops < MaxDrops
     /\ drops' = drops + 1
-    /\ up' = FALSE
+    /\ link' = FALSE
     /\ lost' = lost \cup {ch[i].v : i \in {j \in 1..Len(ch) : ch[j].k = "msg"}}
     /\ ch' = <<>>
-    /\ UNCHANGED <<sent, name, rname, log, told>>
+    /\ UNCHANGED <<sSees, rSees, sent, name, rname, log, told>>
 
 \* R sees a new peer, "Someone", and S greets it.
 Rejoin ==
-    /\ ~up
-    /\ up' = TRUE
+    /\ ~link /\ ~sSees /\ ~rSees
+    /\ link' = TRUE /\ sSees' = TRUE /\ rSees' = TRUE
     /\ rname' = 0
     /\ ch' = (IF Bug = "nohello" THEN <<>> ELSE <<Hello(name)>>)
-             \o (IF Bug = "replay" /\ sent > 0 THEN <<Msg(sent)>> ELSE <<>>)
+             \o (IF Bug = "replay" /\ sent > 0 THEN <<Msg(sent, FALSE)>> ELSE <<>>)
     /\ UNCHANGED <<sent, name, log, told, lost, drops>>
 
-Next == Say \/ Rename \/ Recv \/ Drop \/ Rejoin
+Next == Say \/ Rename \/ Recv \/ SLeave \/ RLeave \/ Drop \/ Rejoin
 
-Spec == Init /\ [][Next]_vars /\ WF_vars(Recv) /\ WF_vars(Rejoin)
+Spec == Init /\ [][Next]_vars
+        /\ WF_vars(Recv) /\ WF_vars(SLeave) /\ WF_vars(RLeave) /\ WF_vars(Rejoin)
 
 ----------------------------------------------------------------------------
 
@@ -91,10 +123,11 @@ InOrder == \A i, j \in 1..Len(log) : i < j => log[i] < log[j]
 \* R shows nothing that S did not write, and nothing that S was told went to nobody.
 NoInvention == \A i \in 1..Len(log) : log[i] \in 1..sent /\ log[i] \notin told
 
-\* Once the greetings have arrived, R shows the name that S has.
-NameRight == (up /\ ~OnWay("hello")) => rname = name
+\* Once both see each other and the greetings have arrived, R shows the name that S has.
+NameRight == (link /\ sSees /\ rSees /\ ~OnWay("hello")) => rname = name
 
-\* A message arrives, unless S was told it went to nobody or the connection dropped under it.
+\* A message arrives, unless S was told it went to nobody, or it is one of the lost ones.
+\* Dropchat has no receipts: S is not told which messages were lost.
 Arrives == \A n \in 1..MaxMsgs : (sent >= n) ~> (InLog(n) \/ n \in told \/ n \in lost)
 
 =============================================================================

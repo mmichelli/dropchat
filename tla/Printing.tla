@@ -18,9 +18,15 @@
 (*                                                                         *)
 (* P's operator presses every button: "Get it ready", "Cancel" (during    *)
 (* the fetch), "Print", "Yes, it printed", and the three ways to say no.  *)
-(* The connection can drop and come back, MaxDrops times; both sides see  *)
-(* the peer leave and join at once.  The transfer is one step, and the    *)
-(* check of the file's bytes is left out.                                  *)
+(* A file that turns out not to be a PDF or a picture ends like "Cancel". *)
+(*                                                                         *)
+(* The connection can die and come back, MaxDrops times.  As in Trystero: *)
+(* what was on its way is lost, a message sent to a dead connection is    *)
+(* lost without a word, each side finds out by itself that the other is   *)
+(* gone (`SLeave`, `PLeave`), and a side sees the peer join again, with   *)
+(* the same id, only after it saw it leave.  All these messages are       *)
+(* small, so each channel keeps their order.  The fetch of the file is    *)
+(* one step here; `Transfer.tla` has it piece by piece.                    *)
 (*                                                                         *)
 (* `Bug` names one rule of the code to take out again, to show that the   *)
 (* properties notice: "eager", "ghost", "linger" or "dead".  "none" is    *)
@@ -35,7 +41,9 @@ CONSTANTS
     Bug
 
 VARIABLES
-    up,       \* the connection is up
+    link,     \* the connection is alive
+    sSees,    \* S: P is in the room (`peers`)
+    pSees,    \* P: S is in the room
     sp, ps,   \* the channels
     has,      \* S: the file is still offered (`myFiles`)
     knows,    \* S: P shares a printer (`printers`)
@@ -48,12 +56,12 @@ VARIABLES
     yes,      \* history: times the operator said "Yes, it printed"
     printed   \* history: times S's card said "Printed at ..."
 
-vars == <<up, sp, ps, has, knows, ask, asks, sharing, card, job, toggles, drops, yes, printed>>
+vars == <<link, sSees, pSees, sp, ps, has, knows, ask, asks, sharing, card, job, toggles, drops, yes, printed>>
 
 Jobs == {"none", "asked", "fetching", "ready", "dialog"}
 
 TypeOK ==
-    /\ up \in BOOLEAN /\ has \in BOOLEAN /\ knows \in BOOLEAN /\ sharing \in BOOLEAN
+    /\ link \in BOOLEAN /\ sSees \in BOOLEAN /\ pSees \in BOOLEAN /\ has \in BOOLEAN /\ knows \in BOOLEAN /\ sharing \in BOOLEAN
     /\ sp \in Seq({"offer", "unoffer", "print", "data", "nofile"})
     /\ ps \in Seq({"on", "off", "want", "ok", "no"})
     /\ ask \in {"none", "pending", "printed", "failed"}
@@ -63,10 +71,14 @@ TypeOK ==
     /\ yes \in Nat /\ printed \in Nat
 
 Init ==
-    /\ up = TRUE /\ sp = <<"offer">> /\ ps = <<>>
+    /\ link = TRUE /\ sSees = TRUE /\ pSees = TRUE /\ sp = <<"offer">> /\ ps = <<>>
     /\ has = TRUE /\ knows = FALSE /\ ask = "none" /\ asks = 0
     /\ sharing = FALSE /\ card = "none" /\ job = "none"
     /\ toggles = 0 /\ drops = 0 /\ yes = 0 /\ printed = 0
+
+\* What a side sends reaches the channel only if it thinks the peer is there and the connection is alive.
+SOut(msgs) == IF sSees /\ link THEN sp \o msgs ELSE sp
+POut(msgs) == IF pSees /\ link THEN ps \o msgs ELSE ps
 
 ----------------------------------------------------------------------------
 (* The sender *)
@@ -76,16 +88,16 @@ SRemove ==
     /\ has
     /\ has' = FALSE
     /\ ask' = IF ask = "pending" THEN "failed" ELSE ask
-    /\ sp' = IF up THEN Append(sp, "unoffer") ELSE sp
-    /\ UNCHANGED <<up, ps, knows, asks, sharing, card, job, toggles, drops, yes, printed>>
+    /\ sp' = SOut(<<"unoffer">>)
+    /\ UNCHANGED <<link, sSees, pSees, ps, knows, asks, sharing, card, job, toggles, drops, yes, printed>>
 
 \* "Print at P's": only on an offered file, when P shares, with no request open.
 SAsk ==
-    /\ up /\ has /\ knows /\ ask # "pending" /\ asks < MaxAsks
+    /\ sSees /\ has /\ knows /\ ask # "pending" /\ asks < MaxAsks
     /\ ask' = "pending"
     /\ asks' = asks + 1
-    /\ sp' = Append(sp, "print")
-    /\ UNCHANGED <<up, ps, has, knows, sharing, card, job, toggles, drops, yes, printed>>
+    /\ sp' = SOut(<<"print">>)
+    /\ UNCHANGED <<link, sSees, pSees, ps, has, knows, sharing, card, job, toggles, drops, yes, printed>>
 
 SRecv ==
     /\ ps # <<>>
@@ -93,10 +105,10 @@ SRecv ==
            done == ask = "pending" /\ m \in {"ok", "no"}
        IN  /\ ps' = Tail(ps)
            /\ knows' = IF m = "on" THEN TRUE ELSE IF m = "off" THEN FALSE ELSE knows
-           /\ sp' = IF m = "want" THEN Append(sp, IF has THEN "data" ELSE "nofile") ELSE sp
+           /\ sp' = IF m = "want" THEN SOut(<<IF has THEN "data" ELSE "nofile">>) ELSE sp
            /\ ask' = IF done THEN (IF m = "ok" THEN "printed" ELSE "failed") ELSE ask
            /\ printed' = IF done /\ m = "ok" THEN printed + 1 ELSE printed
-    /\ UNCHANGED <<up, has, asks, sharing, card, job, toggles, drops, yes>>
+    /\ UNCHANGED <<link, sSees, pSees, has, asks, sharing, card, job, toggles, drops, yes>>
 
 ----------------------------------------------------------------------------
 (* The person at the printer *)
@@ -108,10 +120,8 @@ PShare ==
     /\ sharing' = ~sharing
     /\ LET ends == sharing /\ job # "none" /\ Bug # "linger"
        IN  /\ job' = IF ends THEN "none" ELSE job
-           /\ ps' = IF ~up THEN ps
-                    ELSE IF ends THEN ps \o <<"no", "off">>
-                    ELSE Append(ps, IF sharing THEN "off" ELSE "on")
-    /\ UNCHANGED <<up, sp, has, knows, ask, asks, card, drops, yes, printed>>
+           /\ ps' = POut(IF ends THEN <<"no", "off">> ELSE <<IF sharing THEN "off" ELSE "on">>)
+    /\ UNCHANGED <<link, sSees, pSees, sp, has, knows, ask, asks, card, drops, yes, printed>>
 
 PRecv ==
     /\ sp # <<>>
@@ -130,14 +140,14 @@ PRecv ==
                        [] OTHER -> job
            /\ ps' = IF \/ m = "print" /\ ~fits
                        \/ m = "nofile" /\ job = "fetching"
-                    THEN Append(ps, "no") ELSE ps
-    /\ UNCHANGED <<up, has, knows, ask, asks, sharing, toggles, drops, yes, printed>>
+                    THEN POut(<<"no">>) ELSE ps
+    /\ UNCHANGED <<link, sSees, pSees, has, knows, ask, asks, sharing, toggles, drops, yes, printed>>
 
 Step(from, to, msgs) ==
     /\ job \in from
     /\ job' = to
-    /\ ps' = ps \o msgs
-    /\ UNCHANGED <<up, sp, has, knows, ask, asks, sharing, card, toggles, drops, printed>>
+    /\ ps' = POut(msgs)
+    /\ UNCHANGED <<link, sSees, pSees, sp, has, knows, ask, asks, sharing, card, toggles, drops, printed>>
 
 PReady   == Step({"asked"}, "fetching", <<"want">>) /\ UNCHANGED yes
 PCancel  == Step({"fetching"}, "none", <<"no">>) /\ UNCHANGED yes
@@ -151,30 +161,43 @@ Operator == PReady \/ PCancel \/ PDecline \/ PPrint \/ PYes
 ----------------------------------------------------------------------------
 (* The connection *)
 
-\* Both sides see the peer leave: S's request ends, P's card goes away and its request with it.
-Drop ==
-    /\ up /\ drops < MaxDrops
-    /\ drops' = drops + 1
-    /\ up' = FALSE /\ sp' = <<>> /\ ps' = <<>>
+\* S sees P leave: its request ends ("left before it printed"), and P's printer is forgotten.
+SLeave ==
+    /\ sSees /\ ~link
+    /\ sSees' = FALSE
     /\ knows' = FALSE
     /\ ask' = IF ask = "pending" THEN "failed" ELSE ask
+    /\ UNCHANGED <<link, pSees, sp, ps, has, asks, sharing, card, job, toggles, drops, yes, printed>>
+
+\* P sees S leave: the card goes away, and the request on it with it.
+PLeave ==
+    /\ pSees /\ ~link
+    /\ pSees' = FALSE
     /\ card' = IF card = "live" THEN "away" ELSE card
     /\ job' = "none"
-    /\ UNCHANGED <<has, asks, sharing, toggles, yes, printed>>
+    /\ UNCHANGED <<link, sSees, sp, ps, has, knows, ask, asks, sharing, toggles, drops, yes, printed>>
 
-\* Both sides see the peer join: S offers its file again, P announces its printer again.
+\* The connection dies, and what was on its way is lost.  Neither side knows yet.
+Drop ==
+    /\ link /\ drops < MaxDrops
+    /\ drops' = drops + 1
+    /\ link' = FALSE /\ sp' = <<>> /\ ps' = <<>>
+    /\ UNCHANGED <<sSees, pSees, has, knows, ask, asks, sharing, card, job, toggles, yes, printed>>
+
+\* Both sides have seen the other leave, and now see it join: S offers its file again, P announces its printer again.
 Rejoin ==
-    /\ ~up
-    /\ up' = TRUE
+    /\ ~link /\ ~sSees /\ ~pSees
+    /\ link' = TRUE /\ sSees' = TRUE /\ pSees' = TRUE
     /\ sp' = IF has THEN <<"offer">> ELSE <<>>
     /\ ps' = IF sharing THEN <<"on">> ELSE <<>>
     /\ UNCHANGED <<has, knows, ask, asks, sharing, card, job, toggles, drops, yes, printed>>
 
-Next == SRemove \/ SAsk \/ SRecv \/ PShare \/ PRecv \/ Operator \/ Drop \/ Rejoin
+Next == SRemove \/ SAsk \/ SRecv \/ SLeave \/ PShare \/ PRecv \/ Operator \/ PLeave \/ Drop \/ Rejoin
 
-\* Messages arrive, a dropped connection comes back, and the operator answers every request.
+\* Messages are handled, the operator answers every request, each side notices a dead connection, and it comes back.
 Spec == Init /\ [][Next]_vars
-        /\ WF_vars(SRecv) /\ WF_vars(PRecv) /\ WF_vars(Operator) /\ WF_vars(Rejoin)
+        /\ WF_vars(SRecv) /\ WF_vars(PRecv) /\ WF_vars(Operator)
+        /\ WF_vars(SLeave) /\ WF_vars(PLeave) /\ WF_vars(Rejoin)
 
 ----------------------------------------------------------------------------
 (* Properties *)
@@ -190,13 +213,14 @@ JobHasFile == job # "none" => card = "live"
 \* P never has a request while its printer is not shared.
 OnlyWhileShared == job # "none" => sharing
 
-\* Every request at P is one that S still waits for, or one that S just withdrew.
-Wanted == job # "none" => (ask = "pending" \/ Has(sp, "unoffer"))
+\* Every request at P is one that S still waits for, or one that S just withdrew, or the connection is dead
+\* and P does not know yet.  In that last case P can still print for someone who is gone.
+Wanted == job # "none" => (ask = "pending" \/ Has(sp, "unoffer") \/ ~link)
 
 \* Every request gets an answer.
 Settles == (ask = "pending") ~> (ask # "pending")
 
 \* A file that S offers can be reached at P, also after the connection came back.
-Available == (up /\ has) ~> (card = "live" \/ ~has)
+Available == (link /\ has) ~> (card = "live" \/ ~has)
 
 =============================================================================

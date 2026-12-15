@@ -16,9 +16,12 @@ runs=(
 	"Chat Chat -"
 	"Chat_nohello Chat NameRight"
 	"Chat_replay Chat InOrder"
+	"Chat_rush Chat InOrder"
 	"Transfer Transfer -"
+	"Transfer_empty Transfer -"
 	"Transfer_mix Transfer NoOdd"
 	"Transfer_keep Transfer TakenBack"
+	"Transfer_race Transfer NoOdd"
 	"Transfer_silent Transfer Settles"
 )
 status=0
