@@ -248,13 +248,11 @@ async function enterRoom(secret, firstFiles = []) {
   const heroNote = el('p', 'copied', '')
   heroBtn.onclick = () => {
     $('copy').click()
-    heroNote.textContent = 'Copied. Now paste it into a message and send it off.'
+    heroNote.textContent = 'Copied.'
   }
   const heroPoof = el('div', 'poof-wave')
   heroPoof.innerHTML = poof()
-  const steps = el('ol')
-  for (const t of ['Copy the link.', 'Send it to whoever you like. Email, text, anything.', 'Once they open it, chat away and swap files. You both keep this page open.']) steps.append(el('li', null, t))
-  hero.append(el('h2', null, 'It’s just you so far.'), steps, heroBtn, heroNote)
+  hero.append(el('h2', null, 'It’s just you so far.'), heroBtn, heroNote)
   append(hero)
 
   room.onPeerJoin(({peerId}) => {

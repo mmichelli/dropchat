@@ -347,11 +347,6 @@ aside button:not(.primary):hover { background: var(--ink); }
   <div class="split" role="main">
     <div class="pitch">
       <h1><span>Send big files.</span><span class="l2">Have a natter.</span><span>Leave no trace.</span></h1>
-      <ol class="how">
-        <li>Start a room.</li>
-        <li>Send the link to whoever you like.</li>
-        <li>Chat and swap files. Shut the page and it all vanishes.</li>
-      </ol>
       <div class="starts"><button class="primary start" id="start">Start a room <span class="arr">→</span></button></div>
       <form class="row" id="joinForm">
         <input type="text" id="joinInput" placeholder="Paste a room link" aria-label="Room link" autocomplete="off">
@@ -362,10 +357,10 @@ aside button:not(.primary):hover { background: var(--ink); }
   </div>
   <div class="more-info">
     <ul class="four">
-      <li class="f1"><b>Files</b><span>Any size, straight to their browser.</span></li>
-      <li class="f2"><b>Chat</b><span>While the files travel.</span></li>
-      <li class="f3"><b>Calls</b><span>Video, or show your screen.</span></li>
-      <li class="f4"><b>Print</b><span>On a friend’s printer.</span></li>
+      <li class="f1"><b>Files</b><span>Any size</span></li>
+      <li class="f2"><b>Chat</b><span>With everyone in the room</span></li>
+      <li class="f3"><b>Calls</b><span>Video and screen</span></li>
+      <li class="f4"><b>Print</b><span>On a friend’s printer</span></li>
     </ul>
     <footer><span>No account. No upload. No ads.</span> <a href="credits.html">Credits</a> <a href="https://github.com/mmichelli/dropchat">Source</a></footer>
   </div>
@@ -402,11 +397,9 @@ aside button:not(.primary):hover { background: var(--ink); }
       <div id="wires" hidden></div>
       <div class="invite">
         <h2>Bring someone in</h2>
-        <p class="note">Send them this link. The moment they open it, they’re in.</p>
         <input type="text" id="link" readonly aria-label="Room link">
         <div class="row"><button id="copy" class="primary">Copy link</button></div>
         <div id="qr" role="img" aria-label="QR code for the room link"></div>
-        <p class="note">Or point a phone camera at this.</p>
       </div>
       <div>
         <h2>In the room</h2>
@@ -419,9 +412,9 @@ aside button:not(.primary):hover { background: var(--ink); }
       <div class="more">
         <button id="screenBtn">Show my screen</button>
         <button id="printerBtn">Share my printer</button>
-        <p class="note">Next to a printer? Share it, and others here can ask it to print their PDFs and pictures. You see each one and press Print yourself.</p>
-        <p class="note">Only pass the link to people you trust. Close this page and everything is gone for good.</p>
-        <p class="note"><a href="credits.html" target="_blank" rel="noopener">Credits</a>: what Dropchat is built on, and the inspiration for printing.</p>
+        <p class="note">Others can ask it to print PDFs and pictures. You press Print.</p>
+        <p class="note">Anyone with the link can join. Close the page and it’s all gone.</p>
+        <p class="note"><a href="credits.html" target="_blank" rel="noopener">Credits</a></p>
       </div>
     </aside>
   </main>
