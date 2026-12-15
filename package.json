@@ -5,7 +5,7 @@
   "main": "index.js",
   "scripts": {
     "build": "node build.mjs",
-    "test": "node build.mjs && node test/e2e.mjs && node test/print.mjs && node test/transfer.mjs && node test/room.mjs && node test/jobs.mjs"
+    "test": "node build.mjs && node test/e2e.mjs && node test/print.mjs && node test/transfer.mjs && node test/room.mjs && node test/jobs.mjs && node test/a11y.mjs"
   },
   "keywords": [],
   "author": "",
@@ -17,5 +17,9 @@
     "qrcode-generator": "^2.0.4",
     "trystero": "^0.27.0",
     "ws": "^8.23.2"
+  },
+  "devDependencies": {
+    "axe-core": "4.14.1",
+    "playwright": "1.63.0"
   }
 }

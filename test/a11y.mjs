@@ -1,5 +1,5 @@
 // Accessibility audit: runs axe-core on every screen state and prints the keyboard tab order.
-// usage: node test/a11y.mjs <path to axe.min.js> [screenshot dir]
+// usage: node test/a11y.mjs [screenshot dir]. Fails if axe finds anything.
 import {createRequire} from 'node:module'
 const {chromium} = createRequire(import.meta.url)('playwright')
 import {createServer} from 'node:http'
@@ -7,8 +7,8 @@ import {readFileSync, writeFileSync, mkdirSync} from 'node:fs'
 import {randomBytes} from 'node:crypto'
 import {startRelay} from './relay.mjs'
 
-const axeSrc = readFileSync(process.argv[2], 'utf8')
-const shots = process.argv[3] || '/tmp/shots'
+const axeSrc = readFileSync('node_modules/axe-core/axe.min.js', 'utf8')
+const shots = process.argv[2] || '/tmp/shots'
 mkdirSync(shots, {recursive: true})
 startRelay(7457)
 const srv = createServer((q, s) => { s.setHeader('content-type', 'text/html'); s.end(readFileSync('dist/index.html')) }).listen(7458)
@@ -70,4 +70,4 @@ const zoom = await mk('#a11y-room-abc123-xyz789', {viewport: {width: 600, height
 await zoom.waitForSelector('#status.live', {timeout: 60000})
 console.log('horizontal overflow at 600x380:', await zoom.evaluate(() => document.documentElement.scrollWidth > innerWidth)); await zoom.screenshot({path: shots + '/a11y-zoom.png'})
 console.log('\nTOTAL failing elements:', total)
-await browser.close(); srv.close(); process.exit(0)
+await browser.close(); srv.close(); process.exit(total ? 1 : 0)

@@ -177,7 +177,7 @@ async function enterRoom(secret, firstFiles = []) {
   try { saved = JSON.parse(sessionStorage.getItem(KEY)) || {} } catch {}
   const kept = Array.isArray(saved.log) ? saved.log.slice(-300) : []
   let keep = () => {}
-  const remember = (w, m, t, x, p) => { kept.push({w, m, t, x, p}); if (kept.length > 300) kept.shift(); keep() }
+  const remember = (w, m, t, x, p) => { const k = {w, m, t, x, p}; kept.push(k); if (kept.length > 300) kept.shift(); keep(); return k }
   let looking = !made // a joiner expects someone to be here; give the connection a moment before saying otherwise
   const share = navigator.share && matchMedia('(pointer: coarse)').matches
     ? () => navigator.share({title: 'Dropchat', url: link}).catch(() => {})
@@ -334,6 +334,8 @@ async function enterRoom(secret, firstFiles = []) {
       if (!outbox.has(peerId)) outbox.set(peerId, new Map())
       outbox.get(peerId).set(m.id, m)
       m.holdNote.remove()
+      delete m.kept.h
+      keep()
     }
     renderPeople()
     hero.remove()
@@ -426,7 +428,16 @@ async function enterRoom(secret, firstFiles = []) {
     if (text.length <= 16 && EMOJI_ONLY.test(text)) b.classList.add('big')
     linkify(b, text)
   }
-  for (const k of kept) say(bubble(String(k.w), !!k.m, k.t, k.p), String(k.x))
+  for (const k of kept) {
+    const b = bubble(String(k.w), !!k.m, k.t, k.p)
+    say(b, String(k.x))
+    if (!k.h || !k.m) continue
+    // Written while alone and never sent: it waits again.
+    const m = {id: ++msgCount, text: String(k.x), bubble: b, waiting: new Set(), missed: new Map(), note: null, kept: k}
+    m.holdNote = el('div', 'meta', 'Not sent yet.')
+    b.msg.append(m.holdNote)
+    held.push(m)
+  }
   if (Array.isArray(saved.files) && saved.files.length) sys(`No longer on offer: ${saved.files.join(', ')}.`)
   keep()
 
@@ -479,10 +490,12 @@ async function enterRoom(secret, firstFiles = []) {
     $('text').value = ''
     const b = bubble('', true, Date.now())
     say(b, text)
-    remember('', true, Date.now(), text)
+    const k = remember('', true, Date.now(), text)
     log.scrollTop = log.scrollHeight
-    const m = {id: ++msgCount, text, bubble: b, waiting: new Set(peers.keys()), missed: new Map(), note: null}
+    const m = {id: ++msgCount, text, bubble: b, waiting: new Set(peers.keys()), missed: new Map(), note: null, kept: k}
     if (!peers.size) {
+      k.h = 1
+      keep()
       m.holdNote = el('div', 'meta', 'Not sent yet.')
       b.msg.append(m.holdNote)
       return void held.push(m)
@@ -515,12 +528,21 @@ async function enterRoom(secret, firstFiles = []) {
   // A soft note for what arrives while the tab is in the background. Browsers allow sound only
   // after a touch or a key, so the first of either gets it ready.
   let audio
+  let silent = false
+  try { silent = localStorage.getItem('dropchat:silent') === '1' } catch {}
+  const soundState = () => { $('soundBtn').textContent = silent ? 'Sound off' : 'Sound on'; $('soundBtn').setAttribute('aria-pressed', String(!silent)) }
+  $('soundBtn').onclick = () => {
+    silent = !silent
+    try { localStorage.setItem('dropchat:silent', silent ? '1' : '0') } catch {}
+    soundState()
+  }
+  soundState()
   const wake = () => { try { audio ||= new AudioContext(); audio.resume() } catch {} }
   window.addEventListener('pointerdown', wake)
   window.addEventListener('keydown', wake)
   function flashTitle() {
     document.title = '• New in Dropchat'
-    if (!audio) return
+    if (!audio || silent) return
     try {
       const t = audio.currentTime
       const o = audio.createOscillator()

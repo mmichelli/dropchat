@@ -53,7 +53,7 @@ for run in "${runs[@]}"; do
 		got=""
 	else
 		got=$(grep -oE "(Invariant|Action property|Temporal property) [A-Za-z]+ (is|was) violated|Temporal properties were violated" "$log" | head -1 |
-			awk '{print ($1 == "Invariant") ? $2 : ($2 == "properties") ? "temporal" : $3}')
+			awk '{print ($1 == "Invariant") ? $2 : ($2 == "properties") ? "temporal" : $3}' || true)
 		got=${got:-error}
 	fi
 	# TLC does not name a violated temporal property; the mutant's configuration checks that one only.
