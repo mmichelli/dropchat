@@ -3,6 +3,7 @@ import qrcode from 'qrcode-generator'
 
 const APP_ID = 'dropchat.app/v1'
 const PIECE = 2 * 1024 * 1024 // bytes per transfer piece; bounds memory use on both sides
+const PRINT_MAX = 200 * 1024 * 1024 // a file to print is held in memory on the printer's side
 const $ = id => document.getElementById(id)
 const el = (tag, cls, text) => {
   const n = document.createElement(tag)
@@ -178,7 +179,10 @@ async function enterRoom(secret, firstFiles = []) {
     piece: room.makeAction('piece'),
     fin: room.makeAction('fin'),
     stop: room.makeAction('stop'),
-    media: room.makeAction('media')
+    media: room.makeAction('media'),
+    printer: room.makeAction('printer'),
+    print: room.makeAction('print'),
+    printed: room.makeAction('printed')
   }
 
   const peers = new Map() // peerId -> {name, ms}
@@ -240,6 +244,7 @@ async function enterRoom(secret, firstFiles = []) {
     if (peers.size === 1) $('panel').classList.add('closed') // phones: get the invite panel out of the way once someone is here
     quiet(A.hello.send({name: myName}, {target: peerId}))
     for (const f of myFiles.values()) quiet(A.offer.send(f.info, {target: peerId}))
+    if (sharingPrinter) quiet(A.printer.send({on: true}, {target: peerId}))
     for (const [kind, stream] of Object.entries(localStreams)) {
       if (stream) quiet(room.addStream(stream, {target: peerId, metadata: {kind}}))
     }
@@ -254,6 +259,9 @@ async function enterRoom(secret, firstFiles = []) {
     for (const r of [...recvs.values()]) if (r.peerId === peerId) failRecv(r, 'The sender left before it finished.')
     for (const c of offerCards.values()) if (c.peerId === peerId && !c.done) c.gone()
     for (const key of [...tiles.keys()]) if (key.startsWith(peerId + ':')) removeTile(key)
+    if (printers.delete(peerId)) renderPrintButtons()
+    for (const ask of [...asks.values()]) if (ask.printerId === peerId) ask.settle(false, `${p.name} left before it printed.`)
+    for (const job of [...jobs.values()]) if (job.peerId === peerId) job.gone()
   })
 
   A.hello.onMessage(({name}, {peerId}) => {
@@ -266,6 +274,7 @@ async function enterRoom(secret, firstFiles = []) {
     p.announced = true
     renderPeople()
     for (const [key, t] of tiles) if (key.startsWith(peerId + ':')) t.who.textContent = tileLabel(peerId, key.split(':')[1])
+    if (printers.has(peerId)) renderPrintButtons()
   })
 
   const ERR = {
@@ -482,11 +491,15 @@ async function enterRoom(secret, firstFiles = []) {
       const state = el('span', 'state', peers.size ? 'Ready when they are. Keep this page open till they have it.' : 'Ready and waiting for someone to turn up.')
       const remove = el('button', 'quiet', 'Remove')
       acts.append(state, remove)
-      const entry = {file, info, card, state}
+      const entry = {file, info, card, state, printRow: el('div', 'printrow')}
+      card.append(entry.printRow)
       myFiles.set(info.id, entry)
+      renderPrintButtons(entry)
       remove.onclick = () => {
         myFiles.delete(info.id)
         remove.remove()
+        for (const ask of entry.asks || []) ask.settle(false, 'Taken back, so it won’t print.')
+        entry.printRow.remove()
         state.textContent = 'Taken back.'
         quiet(A.unoffer.send({id: info.id}))
       }
@@ -563,6 +576,9 @@ async function enterRoom(secret, firstFiles = []) {
         abort: () => w.abort().catch(() => {})
       }
     }
+    return memorySink(info)
+  }
+  function memorySink(info) {
     let parts = []
     return {
       disk: false,
@@ -595,6 +611,7 @@ async function enterRoom(secret, firstFiles = []) {
     const ctl = {
       peerId, info, done: false,
       gone() {
+        ctl.away = true
         save.disabled = true
         state.className = 'state'
         if (!ctl.done) state.textContent = 'Gone. The sender left or took it back.'
@@ -617,9 +634,13 @@ async function enterRoom(secret, firstFiles = []) {
         return
       }
       if (!peers.has(peerId)) { sink.abort(); return ctl.gone() }
+      ctl.pull(sink)
+    }
+    // Fetches the file into `sink`. A print job passes `after`, which gets the result instead of a download.
+    ctl.pull = (sink, after) => {
       const t = crypto.randomUUID()
       const r = {
-        t, info, peerId, sink, got: 0, shown: 0, chain: Promise.resolve(), over: false, rate: meter(info.size),
+        t, info, peerId, sink, after, got: 0, shown: 0, chain: Promise.resolve(), over: false, rate: meter(info.size),
         ui(text, cls) { state.className = 'state' + (cls ? ' ' + cls : ''); state.textContent = text },
         progress(done) {
           if (done < r.shown) return
@@ -635,9 +656,10 @@ async function enterRoom(secret, firstFiles = []) {
           pr.row.hidden = true
           cancel.hidden = true
           save.hidden = false
+          r.wire.done(ok, ok ? (r.after ? 'Ready to print.' : 'It’s all yours.') : text)
+          if (r.after) { r.ui(ok ? '' : text, ok ? '' : 'bad'); return r.after(ok, text, url) }
           save.textContent = ok ? 'Download again' : 'Try again'
           r.ui(text, ok ? 'ok' : 'bad')
-          r.wire.done(ok, ok ? 'It’s all yours.' : text)
           if (ok) ctl.done = true
           if (url) {
             const a = el('a')
@@ -661,12 +683,15 @@ async function enterRoom(secret, firstFiles = []) {
       pr.set(0)
       r.ui('Off we go…')
       A.want.send({id: info.id, t}, {target: peerId}).catch(() => failRecv(r, 'Couldn’t reach the sender.'))
+      return r
     }
+    ctl.card = card
   })
 
-  A.unoffer.onMessage(data => {
+  A.unoffer.onMessage((data, {peerId}) => {
     const c = offerCards.get(data?.id)
-    if (c) c.gone()
+    if (c && c.peerId === peerId) c.gone()
+    jobs.get(`${peerId}:${data?.id}`)?.gone()
   })
 
   function failRecv(r, text) {
@@ -679,7 +704,7 @@ async function enterRoom(secret, firstFiles = []) {
     r.over = true
     try {
       const url = await r.sink.close()
-      r.end(true, r.sink.disk ? 'Saved.' : 'Got it. Have a look in your Downloads folder.', url)
+      r.end(true, r.after ? 'Got it.' : r.sink.disk ? 'Saved.' : 'Got it. Have a look in your Downloads folder.', url)
     } catch {
       r.over = false
       failRecv(r, 'Couldn’t finish saving the file.')
@@ -718,6 +743,200 @@ async function enterRoom(secret, firstFiles = []) {
       else failRecv(r, 'Only part of it arrived.')
     })
   })
+
+  // ---------- printing: share the printer next to you; others ask it to print their PDFs and pictures ----------
+
+  let sharingPrinter = false
+  const printers = new Set() // peerIds that share a printer
+  const asks = new Map() // `${printerId}:${fileId}` -> my request to someone's printer
+  const jobs = new Map() // `${peerId}:${fileId}` -> someone's request to my printer
+  const printable = info =>
+    info.size > 0 && info.size <= PRINT_MAX &&
+    (/^(application\/pdf|image\/(png|jpeg|gif|webp))$/.test(info.type) || /\.(pdf|png|jpe?g|gif|webp)$/i.test(info.name))
+
+  // What a file really is, from its first bytes: the name and type its sender gives are not trusted.
+  const sniff = b => {
+    const at = (i, sig) => sig.every((x, k) => b[i + k] === x)
+    for (let i = 0; i + 5 <= b.length; i++) if (at(i, [0x25, 0x50, 0x44, 0x46, 0x2d])) return 'application/pdf'
+    if (at(0, [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])) return 'image/png'
+    if (at(0, [0xff, 0xd8, 0xff])) return 'image/jpeg'
+    if (at(0, [0x47, 0x49, 0x46, 0x38])) return 'image/gif'
+    if (at(0, [0x52, 0x49, 0x46, 0x46]) && at(8, [0x57, 0x45, 0x42, 0x50])) return 'image/webp'
+    return ''
+  }
+
+  // The browser's own viewer prints the file from an off-screen frame of normal size (some viewers draw nothing without one).
+  function sheet(url, type, name) {
+    const f = el('iframe', 'sheet')
+    f.title = name
+    f.tabIndex = -1
+    f.setAttribute('aria-hidden', 'true')
+    if (type === 'application/pdf') f.src = url
+    else f.srcdoc = `<!DOCTYPE html><title></title><style>@page{margin:10mm}html,body{margin:0;height:100%}img{display:block;width:100%;height:100%;object-fit:contain}</style><img src="${url}" alt="">`
+    document.body.append(f)
+    return f
+  }
+  function printSheet(f, url) {
+    try {
+      f.contentWindow.focus()
+      f.contentWindow.print()
+      return true
+    } catch {
+      window.open(url, '_blank', 'noopener')
+      return false
+    }
+  }
+
+  function renderPrintButtons(only) {
+    for (const entry of only ? [only] : myFiles.values()) {
+      for (const b of entry.printRow.querySelectorAll('button')) b.remove()
+      if (!printable(entry.info)) continue
+      for (const id of printers) {
+        const ask = asks.get(`${id}:${entry.info.id}`)
+        if (ask && !ask.over) continue
+        const b = el('button', null, `Print at ${nameOf(id)}’s`)
+        b.onclick = () => askToPrint(entry, id)
+        entry.printRow.prepend(b)
+      }
+    }
+  }
+
+  function askToPrint(entry, printerId) {
+    const key = `${printerId}:${entry.info.id}`
+    const who = nameOf(printerId)
+    asks.get(key)?.line.remove()
+    const line = el('div', 'state', `Asked ${who} to print it. Keep this page open.`)
+    entry.printRow.append(line)
+    const ask = {
+      printerId, line, over: false,
+      settle(ok, text) {
+        if (ask.over) return
+        ask.over = true
+        line.className = 'state ' + (ok ? 'ok' : 'bad')
+        line.textContent = text
+        announce(text)
+        if (myFiles.has(entry.info.id)) renderPrintButtons(entry)
+      }
+    }
+    entry.asks = [...(entry.asks || []), ask]
+    asks.set(key, ask)
+    renderPrintButtons(entry)
+    A.print.send({id: entry.info.id}, {target: printerId}).catch(() => ask.settle(false, `Couldn’t reach ${who}.`))
+  }
+
+  A.printed.onMessage((data, {peerId}) => {
+    const ask = asks.get(`${peerId}:${data?.id}`)
+    if (!ask) return
+    const who = nameOf(peerId)
+    const why = String(data.why || '').slice(0, 200)
+    ask.settle(!!data.ok, data.ok ? `Printed at ${who}’s.` : `${who} didn’t print it.${why ? ' ' + why : ''}`)
+  })
+
+  A.printer.onMessage((data, {peerId}) => {
+    if (!peers.has(peerId)) return
+    const on = data?.on === true
+    if (on === printers.has(peerId)) return
+    if (on) printers.add(peerId)
+    else printers.delete(peerId)
+    const who = nameOf(peerId)
+    sys(on ? `${who} is sharing a printer. PDFs and pictures you send here can be printed at ${who}’s.` : `${who} stopped sharing their printer.`)
+    renderPrintButtons()
+  })
+
+  A.print.onMessage((data, {peerId}) => {
+    const id = String(data?.id || '')
+    const key = `${peerId}:${id}`
+    const ctl = offerCards.get(id)
+    const no = why => quiet(A.printed.send({id, ok: false, why}, {target: peerId}))
+    if (!sharingPrinter) return no('Their printer isn’t shared any more.')
+    if (!ctl || ctl.peerId !== peerId || ctl.away) return no('That file didn’t reach them.')
+    if (jobs.has(key)) return
+    if (!printable(ctl.info)) return no('Only PDFs and pictures up to 200 MB can be printed.')
+    jobs.set(key, printJob(ctl, key))
+    if (document.hidden) flashTitle()
+  })
+
+  // A request to my printer, shown on the card of the file. Nothing prints until I press Print.
+  function printJob(ctl, key) {
+    const {peerId, info} = ctl
+    const id = info.id
+    const who = nameOf(peerId)
+    const box = el('div', 'printjob')
+    const line = el('div', 'state', `${who} would like this printed on your printer.`)
+    const acts = el('div', 'acts')
+    const yes = el('button', 'primary', 'Get it ready')
+    const no = el('button', null, 'No thanks')
+    acts.append(yes, no)
+    box.append(line, acts)
+    ctl.card.append(box)
+    log.scrollTop = log.scrollHeight
+    announce(`${who} would like ${info.name} printed.`)
+    let frame, url, r
+    const job = {peerId, over: false}
+    const close = () => {
+      job.over = true
+      jobs.delete(key)
+      acts.replaceChildren()
+      frame?.remove()
+      if (url) URL.revokeObjectURL(url)
+    }
+    const finish = (ok, why, text) => {
+      if (job.over) return
+      close()
+      quiet(A.printed.send({id, ok, ...(why ? {why} : {})}, {target: peerId}))
+      line.className = 'state' + (ok ? ' ok' : '')
+      line.textContent = text
+    }
+    job.gone = () => {
+      if (job.over) return
+      close()
+      if (r && !r.over) failRecv(r, 'Gone.')
+      line.className = 'state'
+      line.textContent = `${who} left or took the file back, so nothing printed.`
+    }
+    no.onclick = () => finish(false, '', 'You said no. They’ve been told.')
+    yes.onclick = () => {
+      if (!peers.has(peerId)) return job.gone()
+      acts.replaceChildren()
+      line.textContent = 'Fetching it…'
+      r = ctl.pull(memorySink(info), async (ok, text, got) => {
+        if (job.over) { if (got) URL.revokeObjectURL(got); return }
+        if (!ok) return finish(false, 'It didn’t reach their computer.', `It didn’t arrive. ${text}`)
+        const blob = await fetch(got).then(x => x.blob())
+        URL.revokeObjectURL(got)
+        if (job.over) return
+        const type = sniff(new Uint8Array(await blob.slice(0, 1024).arrayBuffer()))
+        if (!type) return finish(false, 'It isn’t a PDF or a picture.', 'That isn’t a PDF or a picture, so it wasn’t printed.')
+        url = URL.createObjectURL(new Blob([blob], {type}))
+        frame = sheet(url, type, info.name)
+        line.textContent = 'It’s here. Check the printer is on, then print it.'
+        const go = el('button', 'primary', 'Print')
+        const skip = el('button', null, 'Don’t print')
+        acts.replaceChildren(go, skip)
+        skip.onclick = () => finish(false, '', 'Not printed. They’ve been told.')
+        go.onclick = () => {
+          const shown = printSheet(frame, url)
+          line.textContent = shown ? 'Did it come out of the printer?' : 'It opened in a new tab. Print it from there. Did it come out?'
+          const done = el('button', 'primary', 'Yes, it printed')
+          const again = el('button', null, 'Print again')
+          const fail = el('button', null, 'It didn’t print')
+          acts.replaceChildren(done, again, fail)
+          done.onclick = () => finish(true, '', 'Printed. They’ve been told.')
+          again.onclick = go.onclick
+          fail.onclick = () => finish(false, 'The printer didn’t manage it.', 'Not printed. They’ve been told.')
+        }
+      })
+    }
+    return job
+  }
+
+  $('printerBtn').onclick = () => {
+    sharingPrinter = !sharingPrinter
+    quiet(A.printer.send({on: sharingPrinter}))
+    $('printerBtn').textContent = sharingPrinter ? 'Stop sharing my printer' : 'Share my printer'
+    $('printerBtn').classList.toggle('on', sharingPrinter)
+    sys(sharingPrinter ? 'Your printer is shared with this room. Nothing prints until you press Print.' : 'Your printer isn’t shared any more.')
+  }
 
   // ---------- drop, paste, attach ----------
 
@@ -846,7 +1065,7 @@ async function enterRoom(secret, firstFiles = []) {
 
   if (firstFiles.length) offerFiles(firstFiles)
 
-  const busy = () => recvs.size > 0 || sends.size > 0
+  const busy = () => recvs.size > 0 || sends.size > 0 || jobs.size > 0
   window.addEventListener('beforeunload', e => { if (busy()) { e.preventDefault(); e.returnValue = '' } })
   window.addEventListener('pagehide', () => { quiet(room.leave()) })
   $('leave').onclick = async () => {

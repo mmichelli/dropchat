@@ -154,6 +154,10 @@ main { flex: 1; min-height: 0; display: flex; }
 .file .size { font: 500 12px var(--mono); color: var(--muted); font-variant-numeric: tabular-nums; margin-top: 2px; }
 .file .acts { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 .file .acts .primary { padding: 8px 22px; }
+.file .printrow { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.file .printrow:empty { display: none; }
+.file .printjob { display: flex; flex-direction: column; gap: 8px; padding-top: 12px; border-top: 1px dashed currentColor; }
+iframe.sheet { position: fixed; left: -10000px; top: 0; width: 800px; height: 1100px; border: 0; }
 .file .state { font-size: 14px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .file .state.ok { color: var(--green); font-weight: 600; }
 .file .state.bad { color: var(--red); font-weight: 600; }
@@ -387,6 +391,8 @@ aside button:not(.primary):hover { background: var(--ink); }
       </div>
       <div class="more">
         <button id="screenBtn">Show my screen</button>
+        <button id="printerBtn">Share my printer</button>
+        <p class="note">Next to a printer? Share it, and others here can ask it to print their PDFs and pictures. You see each one and press Print yourself.</p>
         <p class="note">Only pass the link to people you trust. Close this page and everything is gone for good.</p>
       </div>
     </aside>
