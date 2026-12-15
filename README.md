@@ -1,7 +1,7 @@
 # Dropchat
 
 A throwaway room for chat, large file transfer, calls, screen sharing and printing, directly between browsers (WebRTC).
-All the ideas come from David Völgyes: [PFS](https://dvolgyes.github.io/pfs/) for file sharing and [PeerJet](https://dvolgyes.github.io/peerjet/) for printing. See the credits page (`docs/credits.html`).
+Inspired by the work of David Völgyes: [PFS](https://dvolgyes.github.io/pfs/) for file sharing and [PeerJet](https://dvolgyes.github.io/peerjet/) for printing. See the credits page (`docs/credits.html`).
 No server of its own: public Nostr relays only introduce the browsers to each other.
 
 - `docs/index.html` is the whole app in one file. GitHub Pages serves it: Settings, Pages, Deploy from a branch, `main`, `/docs`.
