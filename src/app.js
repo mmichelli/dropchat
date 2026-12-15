@@ -261,7 +261,7 @@ async function enterRoom(secret, firstFiles = []) {
     peers.set(peerId, {name: 'Someone', ms: null, announced: false})
     renderPeople()
     hero.remove()
-    if (peers.size === 1) $('panel').classList.add('closed') // phones: get the invite panel out of the way once someone is here
+    if (peers.size === 1) { $('panel').classList.add('closed'); panelState() } // phones: show the chat once someone is here
     quiet(A.hello.send({name: myName}, {target: peerId}))
     for (const f of myFiles.values()) quiet(A.offer.send(f.info, {target: peerId}))
     if (sharingPrinter) quiet(A.printer.send({on: true}, {target: peerId}))
@@ -1170,7 +1170,13 @@ async function enterRoom(secret, firstFiles = []) {
     setTimeout(() => { $('copy').textContent = 'Copy link' }, 1500)
   }
   $('link').onfocus = () => $('link').select()
-  const panelState = () => $('togglePanel').setAttribute('aria-expanded', String(getComputedStyle($('panel')).display !== 'none'))
+  function panelState() {
+    const open = getComputedStyle($('panel')).display !== 'none'
+    $('togglePanel').setAttribute('aria-expanded', String(open))
+    $('togglePanel').textContent = open ? 'Close' : 'Invite'
+  }
+  // Phones start with the chat; the first screen there already has "Copy the link".
+  if (matchMedia('(max-width: 760px)').matches) $('panel').classList.add('closed')
   $('togglePanel').onclick = () => { $('panel').classList.toggle('closed'); panelState() }
   panelState()
 

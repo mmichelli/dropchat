@@ -309,7 +309,9 @@ aside button:not(.primary):hover { background: var(--ink); }
 }
 @media (max-width: 760px) {
   main { flex-direction: column; }
-  aside { width: auto; border-left: 0; border-bottom: 1px solid var(--line); order: -1; max-height: 45%; }
+  /* Phones: the chat always has the whole screen. "Invite" opens the room details as a sheet over it. */
+  main { position: relative; }
+  aside { position: absolute; inset: 0; z-index: 5; width: auto; border-left: 0; padding-bottom: 32px; }
   aside.closed { display: none; }
   .tile { height: 120px; }
   header { padding: 10px 14px; gap: 10px; }
