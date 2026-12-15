@@ -4,8 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer">
-<title>Dropchat</title>
-<meta name="description" content="Send big files and have a chat, straight from one browser to another. No account, no upload, and nothing is kept once you close the page.">
+<title>Dropchat · Send big files and chat, browser to browser</title>
+<meta name="description" content="Send files of any size, chat, video call and even print on a friend’s printer, straight from one browser to another. Free, no account, no upload, and nothing is kept once you close the page.">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"Dropchat","url":"https://dropchat.michelli.no/","applicationCategory":"CommunicationApplication","operatingSystem":"Any (web browser)","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"description":"Send files of any size, chat, video call and print on someone else’s printer, straight from one browser to another. No account, no upload, nothing kept."}</script>
 <meta name="theme-color" content="#f3efe7">
 <link rel="icon" href="favicon.ico" sizes="48x48">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
@@ -86,7 +87,7 @@ input[type=text]::placeholder { color: var(--muted); }
 #landing .top { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 22px clamp(20px, 5vw, 64px); }
 #landing .credits { color: var(--muted); font-weight: 600; text-underline-offset: 3px; }
 #landing .credits:hover { color: var(--ink); }
-#landing .split { flex: 1; display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, .85fr); align-items: center; gap: 32px; padding: 12px clamp(20px, 5vw, 64px) 40px; }
+#landing .split { flex: none; min-height: calc(100svh - 84px); display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, .85fr); align-items: center; gap: 32px; padding: 12px clamp(20px, 5vw, 64px) 40px; }
 #landing .pitch { display: flex; flex-direction: column; gap: 26px; align-items: flex-start; }
 #landing h1 { font: 800 clamp(46px, 8.2vw, 124px)/.9 var(--display); letter-spacing: -.045em; margin: 0; }
 #landing h1 span { display: block; }
@@ -302,6 +303,27 @@ aside button:not(.primary):hover { background: var(--ink); }
 #landing .row { width: min(100%, 520px); align-items: center; }
 #landing .row label { flex: 1 1 100%; color: var(--muted); font-size: 16.5px; }
 
+#landing .more-info { padding: 0 clamp(20px, 5vw, 64px) 40px; display: flex; flex-direction: column; gap: clamp(48px, 8vw, 96px); }
+#landing .band { display: flex; flex-direction: column; gap: 28px; border-top: 2.5px solid var(--ink); padding-top: 28px; }
+#landing .band h2 { font: 800 clamp(30px, 4.4vw, 56px)/.98 var(--display); letter-spacing: -.035em; margin: 0; max-width: 18ch; }
+#landing .cards { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
+#landing .cards li { border-radius: 24px; padding: 24px; display: flex; flex-direction: column; gap: 10px; min-height: 250px; }
+#landing .cards h3 { font: 700 25px/1.08 var(--display); letter-spacing: -.02em; margin: 0; }
+#landing .cards p { color: inherit; font-size: 17px; max-width: none; }
+#landing .c-blue { background: var(--blue); color: #fff; }
+#landing .c-sun { background: var(--sun); }
+#landing .c-pink { background: var(--pink); }
+#landing .c-red { background: var(--red); color: var(--ink); }
+#landing .facts { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22px 40px; font-size: 19px; line-height: 1.4; }
+#landing .facts li { max-width: 46ch; }
+#landing .facts b { display: block; font: 700 23px/1.15 var(--display); letter-spacing: -.02em; margin-bottom: 4px; }
+#landing .facts.plain { color: var(--muted); }
+#landing .facts.plain b { color: var(--ink); }
+#landing .facts a, #landing footer a { color: inherit; text-underline-offset: 3px; }
+#landing footer { border-top: 1px solid var(--line); padding-top: 20px; display: flex; gap: 18px; flex-wrap: wrap; color: var(--muted); font-size: 16.5px; }
+#landing footer span { margin-right: auto; }
+@media (max-width: 1100px) { #landing .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); } #landing .cards li { min-height: 0; } }
+@media (max-width: 620px) { #landing .cards, #landing .facts { grid-template-columns: 1fr; } }
 @media (max-width: 860px) {
   #landing .split { grid-template-columns: 1fr; }
   #landing .art { width: min(72%, 320px); order: -1; justify-self: start; }
@@ -346,6 +368,37 @@ aside button:not(.primary):hover { background: var(--ink); }
       </form>
     </div>
     <div class="art" aria-hidden="true"><i class="s1"></i><i class="s2"></i><i class="s3"></i><i class="s4"></i><i class="s5"></i><div class="poof-big" data-poof></div></div>
+  </div>
+  <div class="more-info">
+    <section class="band" aria-labelledby="doH">
+      <h2 id="doH">One link. Four things you can do with it.</h2>
+      <ul class="cards">
+        <li class="c-blue"><h3>Send files of any size</h3><p>A holiday video, a folder of photos, a 40 GB backup. It travels straight from your browser to theirs, so there is no upload, no size limit and no waiting for someone else’s server.</p></li>
+        <li class="c-sun"><h3>Chat while it travels</h3><p>Say what the file is, paste a link, send an emoji. Everyone in the room sees it, and you see when someone is typing.</p></li>
+        <li class="c-pink"><h3>Call or show your screen</h3><p>One button starts a video call. Another shows your screen, for when “it’s the third button on the left” isn’t working.</p></li>
+        <li class="c-red"><h3>Print on their printer</h3><p>No printer at home? Someone in the room shares theirs, you press Print on your PDF or picture, and they see it and send it to paper.</p></li>
+      </ul>
+    </section>
+    <section class="band" aria-labelledby="whyH">
+      <h2 id="whyH">Nothing to sign up for. Nothing left behind.</h2>
+      <ul class="facts">
+        <li><b>No account.</b> No email, no password, no app to install. Open the page and you’re in.</li>
+        <li><b>No upload.</b> Files and messages go directly between the browsers in the room, encrypted on the way. They never sit on a server of ours, because there isn’t one.</li>
+        <li><b>No trace.</b> Close the page and the room, the chat and the link are gone. Nothing is stored anywhere.</li>
+        <li><b>Free and open.</b> No ads, no tracking, no paid tier. The whole thing is one web page, and <a href="https://github.com/mmichelli/dropchat">anyone can read the code</a>.</li>
+      </ul>
+    </section>
+    <section class="band" aria-labelledby="knowH">
+      <h2 id="knowH">Good to know</h2>
+      <ul class="facts plain">
+        <li><b>Everyone keeps the page open.</b> A file goes from one open page to another, so it only moves while both of you are there.</li>
+        <li><b>The link is the key.</b> Anyone who has it can come in. Send it only to people you trust.</li>
+        <li><b>Very big files are happiest in Chrome or Edge.</b> Those save straight to disk. Firefox and Safari hold the file in memory first, so stay under a few gigabytes there.</li>
+        <li><b>Some networks won’t let two browsers talk.</b> On a strict office or mobile network the room may stay empty. Try another network, or a phone as a hotspot.</li>
+      </ul>
+      <div class="starts"><button class="primary start" id="start2">Start a room <span class="arr">→</span></button></div>
+    </section>
+    <footer><span>Ideas by David Völgyes.</span> <a href="credits.html">Credits</a> <a href="https://github.com/mmichelli/dropchat">Source</a></footer>
   </div>
 </section>
 

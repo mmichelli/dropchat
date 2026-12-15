@@ -85,7 +85,7 @@ window.addEventListener('hashchange', () => { if (skipReload) skipReload = false
 
 function showLanding() {
   $('landing').hidden = false
-  $('start').onclick = () => { location.hash = newSecret() }
+  $('start').onclick = $('start2').onclick = () => { location.hash = newSecret() }
   $('joinForm').onsubmit = e => {
     e.preventDefault()
     const s = parseSecret($('joinInput').value)
@@ -434,7 +434,7 @@ async function enterRoom(secret, firstFiles = []) {
 
   const baseTitle = document.title
   function flashTitle() {
-    document.title = '• New in ' + baseTitle
+    document.title = '• New in Dropchat'
   }
   document.addEventListener('visibilitychange', () => { if (!document.hidden) document.title = baseTitle })
 
