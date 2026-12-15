@@ -352,10 +352,9 @@ aside button:not(.primary):hover { background: var(--ink); }
         <li>Send the link to whoever you like.</li>
         <li>Chat and swap files. Shut the page and it all vanishes.</li>
       </ol>
-      <div class="starts"><button class="primary start" id="start">Start a room <span class="arr">→</span></button><span class="ordrag">or just drop a file on this page</span></div>
+      <div class="starts"><button class="primary start" id="start">Start a room <span class="arr">→</span></button></div>
       <form class="row" id="joinForm">
-        <label for="joinInput">Been sent a link? Open it, or paste it here.</label>
-        <input type="text" id="joinInput" placeholder="Paste the link" autocomplete="off">
+        <input type="text" id="joinInput" placeholder="Paste a room link" aria-label="Room link" autocomplete="off">
         <button type="submit">Go in</button>
       </form>
     </div>
