@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Credits · Dropchat</title>
+<meta name="description" content="What Dropchat is built on, and what inspired it.">
+<meta name="theme-color" content="#f3efe7">
+<link rel="icon" href="favicon.ico" sizes="48x48">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<style>
+:root { --paper: #f3efe7; --card: #fffdf8; --ink: #14130f; --muted: #6f6a5f; --line: #d9d3c6; --blue: #1f3cff; --sun: #ffc21a;
+  --display: "Bricolage Grotesque", "Arial Narrow", system-ui, sans-serif; --font: "Instrument Sans", system-ui, sans-serif;
+  --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace; }
+* { box-sizing: border-box; }
+html { color-scheme: light; }
+body { margin: 0; background: var(--paper); color: var(--ink); font: 500 17px/1.5 var(--font); -webkit-font-smoothing: antialiased; }
+main { max-width: 760px; margin: 0 auto; padding: 28px clamp(20px, 5vw, 48px) 72px; }
+.brand { font: 800 24px/1 var(--display); letter-spacing: -.03em; color: var(--ink); text-decoration: none; }
+.brand i { font-style: normal; color: var(--blue); }
+h1 { font: 800 clamp(44px, 9vw, 84px)/.95 var(--display); letter-spacing: -.045em; margin: 48px 0 16px; }
+h2 { font: 800 30px/1.1 var(--display); letter-spacing: -.02em; margin: 56px 0 16px; }
+p { margin: 0 0 14px; }
+.lead { font-size: 20px; color: var(--muted); }
+a { color: var(--blue); text-underline-offset: 3px; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 22px; padding: 22px 24px; margin: 0 0 14px; }
+.card h3 { font: 700 22px/1.2 var(--display); margin: 0 0 6px; }
+.inspired { border: 0; background: var(--sun); }
+.meta { font: 500 13px var(--mono); color: var(--muted); margin: 0 0 10px; overflow-wrap: anywhere; }
+details { margin-top: 10px; }
+summary { cursor: pointer; font-weight: 600; }
+pre { white-space: pre-wrap; font: 12.5px/1.5 var(--mono); background: var(--paper); border-radius: 12px; padding: 14px; margin: 10px 0 0; max-height: 360px; overflow: auto; }
+footer { margin-top: 56px; color: var(--muted); font-size: 15px; }
+</style>
+</head>
+<body>
+<main>
+<a class="brand" href="./">drop<i>chat</i></a>
+<h1>Credits</h1>
+<p class="lead">Dropchat stands on other people’s work. Here is what inspired it, and every piece of open-source code and type that goes into the page you load.</p>
+
+<h2>Inspiration</h2>
+<div class="card inspired">
+  <h3><a href="https://dvolgyes.github.io/peerjet/">PeerJet</a></h3>
+  <p class="meta">by David Völgyes · BSD-3-Clause · <a href="https://github.com/dvolgyes/peerjet">github.com/dvolgyes/peerjet</a></p>
+  <p>Printer sharing through the browser, peer to peer, in the spirit of the late Google Cloud Print: open a page next to a printer, and other devices send it files to print. Dropchat’s “Share my printer” follows its lead: the person at the printer sees every request and presses Print themselves, the file’s bytes are checked before it prints, and the browser’s own viewer prints it from an off-screen frame.</p>
+  <p>Dropchat contains no PeerJet code; the ideas are PeerJet’s.</p>
+</div>
+
+<h2>Code in this page</h2>
+<p>Bundled into Dropchat when it is built. Each one’s licence is below it.</p>
+<!--__LIBS__-->
+
+<h2>Type</h2>
+<!--__FONTS__-->
+
+<h2>Behind the scenes</h2>
+<div class="card">
+  <p>Public <a href="https://nostr.com/">Nostr</a> relays introduce the browsers to each other; after that, everything goes straight between them over WebRTC. The relays are run by volunteers, and never see your messages or files.</p>
+  <p><a href="https://esbuild.github.io/">esbuild</a> builds the page, and <a href="https://playwright.dev/">Playwright</a> tests it. Neither ships in it.</p>
+</div>
+
+<footer><a href="./">Back to Dropchat</a></footer>
+</main>
+</body>
+</html>

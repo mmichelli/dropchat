@@ -84,6 +84,8 @@ input[type=text]::placeholder { color: var(--muted); }
 /* ---------- landing ---------- */
 #landing { min-height: 100%; display: flex; flex-direction: column; overflow: hidden; }
 #landing .top { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 22px clamp(20px, 5vw, 64px); }
+#landing .credits { color: var(--muted); font-weight: 600; text-underline-offset: 3px; }
+#landing .credits:hover { color: var(--ink); }
 #landing .split { flex: 1; display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, .85fr); align-items: center; gap: 32px; padding: 12px clamp(20px, 5vw, 64px) 40px; }
 #landing .pitch { display: flex; flex-direction: column; gap: 26px; align-items: flex-start; }
 #landing h1 { font: 800 clamp(46px, 8.2vw, 124px)/.9 var(--display); letter-spacing: -.045em; margin: 0; }
@@ -324,7 +326,7 @@ aside button:not(.primary):hover { background: var(--ink); }
 
 <section id="landing" hidden>
   <div id="landveil" hidden aria-hidden="true">Let go.<small>We’ll open a room with your file ready and waiting.</small></div>
-  <div class="top" role="banner"><div class="brand"><span data-poof></span>drop<i>chat</i></div></div>
+  <div class="top" role="banner"><div class="brand"><span data-poof></span>drop<i>chat</i></div><a class="credits" href="credits.html">Credits</a></div>
   <div class="split" role="main">
     <div class="pitch">
       <h1><span>Send big files.</span><span class="l2">Have a natter.</span><span>Leave no trace.</span></h1>
@@ -394,6 +396,7 @@ aside button:not(.primary):hover { background: var(--ink); }
         <button id="printerBtn">Share my printer</button>
         <p class="note">Next to a printer? Share it, and others here can ask it to print their PDFs and pictures. You see each one and press Print yourself.</p>
         <p class="note">Only pass the link to people you trust. Close this page and everything is gone for good.</p>
+        <p class="note"><a href="credits.html" target="_blank" rel="noopener">Credits</a>: what Dropchat is built on, and the inspiration for printing.</p>
       </div>
     </aside>
   </main>

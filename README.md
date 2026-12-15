@@ -4,7 +4,7 @@ A throwaway room for chat, large file transfer, calls, screen sharing and printi
 No server of its own: public Nostr relays only introduce the browsers to each other.
 
 - `docs/index.html` is the whole app in one file. GitHub Pages serves it: Settings, Pages, Deploy from a branch, `main`, `/docs`.
-- `npm install && node build.mjs` rebuilds it from `src/`.
+- `npm install && node build.mjs` rebuilds it from `src/`, along with `docs/credits.html`: the inspiration (PeerJet, for printing), and every package in the bundle with its licence, read from `node_modules`.
 - `node test/e2e.mjs` runs a two-browser test against a local relay (needs Playwright).
 - `node test/print.mjs` runs the printing flow in two browsers.
 - Append `?relay=wss://your-relay.example` to use your own Nostr relay instead of the public ones.
