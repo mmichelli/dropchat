@@ -85,7 +85,7 @@ window.addEventListener('hashchange', () => { if (skipReload) skipReload = false
 
 function showLanding() {
   $('landing').hidden = false
-  $('start').onclick = $('start2').onclick = () => { location.hash = newSecret() }
+  $('start').onclick = () => { location.hash = newSecret() }
   $('joinForm').onsubmit = e => {
     e.preventDefault()
     const s = parseSecret($('joinInput').value)
