@@ -181,7 +181,7 @@ aside { width: 300px; flex: none; border-left: 1px solid var(--line); padding: 2
 aside h2 { font: 500 11.5px/1 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin: 0 0 10px; }
 #link { width: 100%; font: 12px var(--mono); }
 .invite { display: flex; flex-direction: column; gap: 10px; }
-.invite .row { display: flex; }
+.invite .row { display: flex; gap: 8px; }
 .invite .row button { flex: 1; padding: 12px; }
 #qr { background: #fff; padding: 12px; border-radius: 14px; align-self: flex-start; line-height: 0; border: 1px solid var(--line); }
 #qr svg { width: 132px; height: 132px; display: block; }
@@ -250,7 +250,8 @@ aside h2 { font: 500 11.5px/1 var(--mono); letter-spacing: .08em; text-transform
 #dropzone.over .words > span { color: #fff; }
 .no-drag { display: none; }
 @media (hover: none) { .can-drag { display: none; } .no-drag { display: inline; } }
-#log:has(.hero) + #dropzone { display: none; }
+#allbar { margin: 0 20px 10px; display: flex; }
+#allbar button { flex: 1; padding: 12px; }
 @media (max-height: 560px) { #dropzone { padding: 8px 14px; } #dropzone .plus { width: 36px; height: 36px; font-size: 24px; } #dropzone .words > span { display: none; } #dropzone b { font-size: 18px; } }
 #dropveil, #landveil { position: absolute; inset: 0; background: var(--blue); color: #fff; display: flex; flex-direction: column; align-items: flex-start; justify-content: flex-end; padding: 40px; font: 800 clamp(56px, 11vw, 150px)/.9 var(--display); letter-spacing: -.05em; pointer-events: none; z-index: 5; animation: veilIn .25s var(--ease); }
 #landveil { position: fixed; z-index: 20; }
@@ -372,7 +373,7 @@ aside button:not(.primary):hover { background: var(--ink); }
     <div id="status"><span class="dot"></span><span id="statusLink" hidden></span><span id="statusText">Finding the room…</span></div>
     <div class="tools">
       <button id="callBtn">Video call</button>
-      <button id="togglePanel" aria-controls="panel" aria-expanded="true">Invite</button>
+      <button id="togglePanel" aria-controls="panel" aria-expanded="true">Room</button>
       <button id="leave">Leave</button>
     </div>
   </header>
@@ -380,6 +381,7 @@ aside button:not(.primary):hover { background: var(--ink); }
     <div id="chat">
       <div id="videos" hidden></div>
       <div id="log" role="log" aria-label="Conversation" aria-relevant="additions" tabindex="0"></div>
+      <div id="allbar" hidden><button id="allBtn" class="primary">Download all</button></div>
       <div id="dropzone" role="button" tabindex="0">
         <span class="plus" aria-hidden="true">+</span>
         <span class="words"><b><span class="can-drag">Drop files here</span><span class="no-drag">Tap to send files</span></b><span class="can-drag">or click to pick some. Any size, the bigger the better.</span></span>
@@ -398,7 +400,7 @@ aside button:not(.primary):hover { background: var(--ink); }
       <div class="invite">
         <h2>Bring someone in</h2>
         <input type="text" id="link" readonly aria-label="Room link">
-        <div class="row"><button id="copy" class="primary">Copy link</button></div>
+        <div class="row"><button id="copy" class="primary">Copy link</button><button id="share" hidden>Share</button></div>
         <div id="qr" role="img" aria-label="QR code for the room link"></div>
       </div>
       <div>

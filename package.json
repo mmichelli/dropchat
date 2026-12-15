@@ -5,7 +5,7 @@
   "main": "index.js",
   "scripts": {
     "build": "node build.mjs",
-    "test": "node build.mjs && node test/e2e.mjs && node test/print.mjs && node test/transfer.mjs && node test/room.mjs"
+    "test": "node build.mjs && node test/e2e.mjs && node test/print.mjs && node test/transfer.mjs && node test/room.mjs && node test/jobs.mjs"
   },
   "keywords": [],
   "author": "",

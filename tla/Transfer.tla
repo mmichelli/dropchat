@@ -29,13 +29,21 @@
 (*   S to R   offer, unoffer     the file exists; S took it back           *)
 (*            piece (t, i)       piece i of transfer t                     *)
 (*            fin (t, 1 or 0)    that was all; or S gave transfer t up     *)
-(*   R to S   want (t)           "Download": start transfer t              *)
+(*   R to S   want (t, i)        "Download": start transfer t after piece i  *)
 (*            stop (t)           "Cancel", or R could not go on            *)
+(*                                                                         *)
+(* A download that breaks off because the connection died keeps what was *)
+(* written (`kept`).  The next "Download" of that file, or the sender     *)
+(* coming back, carries on: `want` says how many pieces R has, and S      *)
+(* sends from the next one.  "Cancel", a failure of the disk and a file   *)
+(* taken back throw away what was kept.                                    *)
 (*                                                                         *)
 (* `Bug` takes one rule out: "mix" (R ignores the transfer id), "silent"  *)
 (* (S does not answer a `want` for a file it took back), "keep" (a        *)
-(* transfer runs on after S took the file back) or "race" (R counts the   *)
-(* pieces the moment `fin` arrives, also with a piece still at the gate). *)
+(* transfer runs on after S took the file back), "race" (R counts the     *)
+(* pieces the moment `fin` arrives, also with a piece still at the gate)  *)
+(* or "restart" (S sends from the first piece although R asked to carry   *)
+(* on).                                                                    *)
 (***************************************************************************)
 EXTENDS Naturals, Sequences
 
@@ -54,13 +62,14 @@ VARIABLES
     got,     \* [r] R: the piece numbers written so far, in order
     held,    \* [r] R: the piece that waits at the gate, or None
     fin,     \* [r] R: "that was all" came for `recvT`, and a piece was still at the gate
+    kept,    \* [r] R: a transfer broke off, and what is in `got` can be carried on from
     tries,   \* [r]
     drops,
     saves,   \* history: what the receivers saved, each a sequence of piece numbers
     odd,     \* history: a receiver stopped with "Something odd came through" or "Only part of it arrived"
     late     \* history: S completed a transfer after it took the file back
 
-vars == <<link, sSees, rSees, sr, rs, has, sendT, sendI, card, recvT, got, held, fin,
+vars == <<link, sSees, rSees, sr, rs, has, sendT, sendI, card, recvT, got, held, fin, kept,
           tries, drops, saves, odd, late>>
 
 M(k, t, i) == [k |-> k, t |-> t, i |-> i]
@@ -78,7 +87,7 @@ Init ==
     /\ link = All(TRUE) /\ sSees = All(TRUE) /\ rSees = All(TRUE)
     /\ sr = All(<<M("offer", 0, 0)>>) /\ rs = All(<<>>)
     /\ has = TRUE /\ sendT = All(0) /\ sendI = All(0)
-    /\ card = All("none") /\ recvT = All(0) /\ got = All(<<>>) /\ held = All(None) /\ fin = All(FALSE)
+    /\ card = All("none") /\ recvT = All(0) /\ got = All(<<>>) /\ held = All(None) /\ fin = All(FALSE) /\ kept = All(FALSE)
     /\ tries = All(0) /\ drops = 0 /\ saves = {} /\ odd = FALSE /\ late = FALSE
 
 ----------------------------------------------------------------------------
@@ -92,27 +101,27 @@ SRemove ==
        IN  /\ sendT' = [r \in Receivers |-> IF stops(r) THEN 0 ELSE sendT[r]]
            /\ sr' = [r \in Receivers |-> SOut(r, <<M("unoffer", 0, 0)>> \o
                         (IF stops(r) THEN <<M("fin", sendT[r], 0)>> ELSE <<>>))]
-    /\ UNCHANGED <<link, sSees, rSees, rs, sendI, card, recvT, got, held, fin, tries, drops, saves, odd, late>>
+    /\ UNCHANGED <<link, sSees, rSees, rs, sendI, card, recvT, got, held, fin, tries, drops, saves, odd, late, kept>>
 
 SPiece(r) ==
     /\ sendT[r] # 0 /\ sendI[r] < N
     /\ sendI' = [sendI EXCEPT ![r] = @ + 1]
     /\ sr' = [sr EXCEPT ![r] = SOut(r, <<M("piece", sendT[r], sendI[r] + 1)>>)]
-    /\ UNCHANGED <<link, sSees, rSees, rs, has, sendT, card, recvT, got, held, fin, tries, drops, saves, odd, late>>
+    /\ UNCHANGED <<link, sSees, rSees, rs, has, sendT, card, recvT, got, held, fin, tries, drops, saves, odd, late, kept>>
 
 SFin(r) ==
     /\ sendT[r] # 0 /\ sendI[r] = N
     /\ sr' = [sr EXCEPT ![r] = SOut(r, <<M("fin", sendT[r], 1)>>)]
     /\ sendT' = [sendT EXCEPT ![r] = 0]
     /\ late' = (late \/ ~has)
-    /\ UNCHANGED <<link, sSees, rSees, rs, has, sendI, card, recvT, got, held, fin, tries, drops, saves, odd>>
+    /\ UNCHANGED <<link, sSees, rSees, rs, has, sendI, card, recvT, got, held, fin, tries, drops, saves, odd, kept>>
 
 \* The file can no longer be read on S's computer.
 SFail(r) ==
     /\ sendT[r] # 0
     /\ sr' = [sr EXCEPT ![r] = SOut(r, <<M("fin", sendT[r], 0)>>)]
     /\ sendT' = [sendT EXCEPT ![r] = 0]
-    /\ UNCHANGED <<link, sSees, rSees, rs, has, sendI, card, recvT, got, held, fin, tries, drops, saves, odd, late>>
+    /\ UNCHANGED <<link, sSees, rSees, rs, has, sendI, card, recvT, got, held, fin, tries, drops, saves, odd, late, kept>>
 
 SRecv(r) ==
     /\ rs[r] # <<>>
@@ -120,17 +129,17 @@ SRecv(r) ==
            starts == m.k = "want" /\ has
        IN  /\ rs' = [rs EXCEPT ![r] = Tail(@)]
            /\ sendT' = [sendT EXCEPT ![r] = IF starts THEN m.t ELSE IF m.k = "stop" /\ m.t = @ THEN 0 ELSE @]
-           /\ sendI' = [sendI EXCEPT ![r] = IF starts THEN 0 ELSE @]
+           /\ sendI' = [sendI EXCEPT ![r] = IF starts THEN (IF Bug = "restart" THEN 0 ELSE m.i) ELSE @]
            /\ sr' = IF m.k = "want" /\ ~has /\ Bug # "silent"
                     THEN [sr EXCEPT ![r] = SOut(r, <<M("fin", m.t, 0)>>)] ELSE sr
-    /\ UNCHANGED <<link, sSees, rSees, has, card, recvT, got, held, fin, tries, drops, saves, odd, late>>
+    /\ UNCHANGED <<link, sSees, rSees, has, card, recvT, got, held, fin, tries, drops, saves, odd, late, kept>>
 
 \* S sees R leave: what it was sending to R ends ("left before it finished").
 SLeave(r) ==
     /\ sSees[r] /\ ~link[r]
     /\ sSees' = [sSees EXCEPT ![r] = FALSE]
     /\ sendT' = [sendT EXCEPT ![r] = 0]
-    /\ UNCHANGED <<link, rSees, sr, rs, has, sendI, card, recvT, got, held, fin, tries, drops, saves, odd, late>>
+    /\ UNCHANGED <<link, rSees, sr, rs, has, sendI, card, recvT, got, held, fin, tries, drops, saves, odd, late, kept>>
 
 ----------------------------------------------------------------------------
 (* A receiver *)
@@ -140,9 +149,10 @@ RDownload(r) ==
     /\ rSees[r] /\ card[r] = "live" /\ recvT[r] = 0 /\ tries[r] < MaxTries
     /\ tries' = [tries EXCEPT ![r] = @ + 1]
     /\ recvT' = [recvT EXCEPT ![r] = tries[r] + 1]
-    /\ got' = [got EXCEPT ![r] = <<>>]
+    /\ got' = [got EXCEPT ![r] = IF kept[r] THEN @ ELSE <<>>]
+    /\ kept' = [kept EXCEPT ![r] = FALSE]
     /\ fin' = [fin EXCEPT ![r] = FALSE]
-    /\ rs' = [rs EXCEPT ![r] = ROut(r, <<M("want", tries[r] + 1, 0)>>)]
+    /\ rs' = [rs EXCEPT ![r] = ROut(r, <<M("want", tries[r] + 1, IF kept[r] THEN Len(got[r]) ELSE 0)>>)]
     /\ UNCHANGED <<link, sSees, rSees, sr, has, sendT, sendI, card, held, drops, saves, odd, late>>
 
 \* "Cancel", or the file could not be written: R stops and tells S to stop.
@@ -150,14 +160,14 @@ RCancel(r) ==
     /\ recvT[r] # 0
     /\ rs' = [rs EXCEPT ![r] = ROut(r, <<M("stop", recvT[r], 0)>>)]
     /\ recvT' = [recvT EXCEPT ![r] = 0]
-    /\ UNCHANGED <<link, sSees, rSees, sr, has, sendT, sendI, card, got, held, fin, tries, drops, saves, odd, late>>
+    /\ UNCHANGED <<link, sSees, rSees, sr, has, sendT, sendI, card, got, held, fin, tries, drops, saves, odd, late, kept>>
 
 \* A piece comes off the channel and waits at the gate.
 RTake(r) ==
     /\ sr[r] # <<>> /\ Head(sr[r]).k = "piece" /\ held[r] = None
     /\ held' = [held EXCEPT ![r] = Head(sr[r])]
     /\ sr' = [sr EXCEPT ![r] = Tail(@)]
-    /\ UNCHANGED <<link, sSees, rSees, rs, has, sendT, sendI, card, recvT, got, fin, tries, drops, saves, odd, late>>
+    /\ UNCHANGED <<link, sSees, rSees, rs, has, sendT, sendI, card, recvT, got, fin, tries, drops, saves, odd, late, kept>>
 
 \* The gate opens: the piece is written, and counted.
 RGate(r) ==
@@ -173,7 +183,7 @@ RGate(r) ==
            /\ saves' = IF saved THEN saves \cup {more} ELSE saves
            /\ odd' = (odd \/ over \/ short)
            /\ rs' = IF over \/ short THEN [rs EXCEPT ![r] = ROut(r, <<M("stop", recvT[r], 0)>>)] ELSE rs
-    /\ UNCHANGED <<link, sSees, rSees, sr, has, sendT, sendI, card, fin, tries, drops, late>>
+    /\ UNCHANGED <<link, sSees, rSees, sr, has, sendT, sendI, card, fin, tries, drops, late, kept>>
 
 \* A small message is handled.  It may pass pieces that are before it on the channel; "that was all" may not.
 RSmall(r, j) ==
@@ -191,6 +201,7 @@ RSmall(r, j) ==
                                             [] m.k = "unoffer" /\ @ # "none" -> "away"
                                             [] OTHER -> @]
            /\ fin' = IF waits THEN [fin EXCEPT ![r] = TRUE] ELSE fin
+           /\ kept' = IF m.k = "unoffer" THEN [kept EXCEPT ![r] = FALSE] ELSE kept
            /\ recvT' = IF mine /\ ~waits THEN [recvT EXCEPT ![r] = 0] ELSE recvT
            /\ saves' = IF saved THEN saves \cup {got[r]} ELSE saves
            /\ odd' = (odd \/ short)
@@ -204,6 +215,7 @@ RLeave(r) ==
     /\ rSees[r] /\ ~link[r]
     /\ rSees' = [rSees EXCEPT ![r] = FALSE]
     /\ recvT' = [recvT EXCEPT ![r] = 0]
+    /\ kept' = [kept EXCEPT ![r] = @ \/ recvT[r] # 0]
     /\ held' = [held EXCEPT ![r] = None]
     /\ card' = [card EXCEPT ![r] = IF @ = "live" THEN "away" ELSE @]
     /\ UNCHANGED <<link, sSees, sr, rs, has, sendT, sendI, got, fin, tries, drops, saves, odd, late>>
@@ -217,7 +229,7 @@ Drop(r) ==
     /\ drops' = drops + 1
     /\ link' = [link EXCEPT ![r] = FALSE]
     /\ sr' = [sr EXCEPT ![r] = <<>>] /\ rs' = [rs EXCEPT ![r] = <<>>]
-    /\ UNCHANGED <<sSees, rSees, has, sendT, sendI, card, recvT, got, held, fin, tries, saves, odd, late>>
+    /\ UNCHANGED <<sSees, rSees, has, sendT, sendI, card, recvT, got, held, fin, tries, saves, odd, late, kept>>
 
 \* Both sides have seen the other leave, and now see it join: S offers its file again.
 Rejoin(r) ==
@@ -225,7 +237,7 @@ Rejoin(r) ==
     /\ link' = [link EXCEPT ![r] = TRUE]
     /\ sSees' = [sSees EXCEPT ![r] = TRUE] /\ rSees' = [rSees EXCEPT ![r] = TRUE]
     /\ sr' = [sr EXCEPT ![r] = IF has THEN <<M("offer", 0, 0)>> ELSE <<>>]
-    /\ UNCHANGED <<rs, has, sendT, sendI, card, recvT, got, held, fin, tries, drops, saves, odd, late>>
+    /\ UNCHANGED <<rs, has, sendT, sendI, card, recvT, got, held, fin, tries, drops, saves, odd, late, kept>>
 
 Next == \/ SRemove
         \/ \E r \in Receivers :

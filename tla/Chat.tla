@@ -30,15 +30,15 @@
 (*                                                                         *)
 (* A reader forgets S when it sees S leave: the name (a peer that joins   *)
 (* is "Someone", name 0, until its `hello` arrives) and the typing        *)
-(* notice.  A message written while S sees nobody goes to nobody, and S   *)
-(* is told so.                                                             *)
+(* notice.  A message written while S sees nobody is held (`held`) and    *)
+(* goes to the first reader that joins.                                    *)
 (*                                                                         *)
 (* `Bug` takes one rule out: "nohello" (no `hello` on join), "rush" (S    *)
 (* does not wait for a long message to go out), "stale" (a queued send    *)
 (* is not skipped for a reader that has rejoined), "nodedupe" (a reader   *)
 (* shows a number every time it comes), "noresend" (the outbox is not     *)
-(* sent again on join) or "linger" (the typing notice stays when S        *)
-(* leaves).                                                                *)
+(* sent again on join), "linger" (the typing notice stays when S leaves)  *)
+(* or "nohold" (a message written while S sees nobody is dropped).        *)
 (***************************************************************************)
 EXTENDS Naturals, Sequences, FiniteSets
 
@@ -57,6 +57,7 @@ VARIABLES
     big,     \* [n] message n is a long one
     to,      \* [n] the readers S saw when it wrote n
     outbox,  \* [r] S: messages r has not confirmed
+    held,    \* S: messages written while it saw nobody
     name,    \* S: its name, 1..MaxNames
     rname,   \* [r] the name r shows for S; 0 is "Someone"
     log,     \* [r] the messages r shows, in order
@@ -64,7 +65,7 @@ VARIABLES
     types,
     drops
 
-vars == <<link, sSees, rSees, gone, ep, ch, back, queue, sent, big, to, outbox,
+vars == <<link, sSees, rSees, gone, ep, ch, back, queue, sent, big, to, outbox, held,
           name, rname, log, typing, types, drops>>
 
 Msg(n) == [k |-> "msg", v |-> n, big |-> big[n]]
@@ -87,7 +88,7 @@ Init ==
     /\ ch = [r \in Readers |-> <<Small("hello", 1)>>] /\ back = [r \in Readers |-> <<>>]
     /\ queue = <<>> /\ sent = 0
     /\ big = [n \in 1..MaxMsgs |-> FALSE] /\ to = [n \in 1..MaxMsgs |-> {}]
-    /\ outbox = [r \in Readers |-> {}]
+    /\ outbox = [r \in Readers |-> {}] /\ held = {}
     /\ name = 1 /\ rname = [r \in Readers |-> 0] /\ log = [r \in Readers |-> <<>>]
     /\ typing = [r \in Readers |-> FALSE] /\ types = 0 /\ drops = 0
 
@@ -101,6 +102,7 @@ Say ==
            /\ to' = [to EXCEPT ![n] = rs]
            /\ outbox' = [r \in Readers |-> IF r \in rs THEN outbox[r] \cup {n} ELSE outbox[r]]
            /\ queue' = IF rs = {} THEN queue ELSE Append(queue, Job(n, rs))
+           /\ held' = IF rs = {} THEN held \cup {n} ELSE held
     /\ UNCHANGED <<link, sSees, rSees, gone, ep, ch, back, name, rname, log, typing, types, drops>>
 
 \* The queue's turn: the message goes to the readers it was queued for, if they are still the same and still waiting.
@@ -111,19 +113,19 @@ Pump ==
                     /\ Bug = "stale" \/ j.at[r] = ep[r]
        IN  ch' = [r \in Readers |-> IF ok(r) /\ link[r] THEN Append(ch[r], Msg(j.n)) ELSE ch[r]]
     /\ queue' = Tail(queue)
-    /\ UNCHANGED <<link, sSees, rSees, gone, ep, back, sent, big, to, outbox, name, rname, log, typing, types, drops>>
+    /\ UNCHANGED <<link, sSees, rSees, gone, ep, back, sent, big, to, outbox, name, rname, log, typing, types, drops, held>>
 
 Rename ==
     /\ name < MaxNames
     /\ name' = name + 1
     /\ ch' = Tell(Small("hello", name + 1))
-    /\ UNCHANGED <<link, sSees, rSees, gone, ep, back, queue, sent, big, to, outbox, rname, log, typing, types, drops>>
+    /\ UNCHANGED <<link, sSees, rSees, gone, ep, back, queue, sent, big, to, outbox, rname, log, typing, types, drops, held>>
 
 Type ==
     /\ types < MaxTypes
     /\ types' = types + 1
     /\ ch' = Tell(Small("typing", 0))
-    /\ UNCHANGED <<link, sSees, rSees, gone, ep, back, queue, sent, big, to, outbox, name, rname, log, typing, drops>>
+    /\ UNCHANGED <<link, sSees, rSees, gone, ep, back, queue, sent, big, to, outbox, name, rname, log, typing, drops, held>>
 
 \* r handles message j.  A small message that did not wait for the queue may pass long ones;
 \* with Bug = "rush" a small chat message may too.
@@ -138,7 +140,7 @@ RecvAt(r, j) ==
         /\ log' = IF m.k = "msg" /\ new THEN [log EXCEPT ![r] = Append(@, m.v)] ELSE log
         /\ back' = IF m.k = "msg" THEN [back EXCEPT ![r] = Append(@, m.v)] ELSE back
         /\ typing' = [typing EXCEPT ![r] = (m.k = "typing") \/ (m.k = "hello" /\ @)]
-        /\ UNCHANGED <<link, sSees, rSees, gone, ep, queue, sent, big, to, outbox, name, types, drops>>
+        /\ UNCHANGED <<link, sSees, rSees, gone, ep, queue, sent, big, to, outbox, name, types, drops, held>>
 
 Recv(r) == \E j \in 1..Len(ch[r]) : RecvAt(r, j)
 
@@ -146,38 +148,38 @@ Recv(r) == \E j \in 1..Len(ch[r]) : RecvAt(r, j)
 Quiet(r) ==
     /\ typing[r]
     /\ typing' = [typing EXCEPT ![r] = FALSE]
-    /\ UNCHANGED <<link, sSees, rSees, gone, ep, ch, back, queue, sent, big, to, outbox, name, rname, log, types, drops>>
+    /\ UNCHANGED <<link, sSees, rSees, gone, ep, ch, back, queue, sent, big, to, outbox, name, rname, log, types, drops, held>>
 
 \* S gets a receipt.
 SAck(r) ==
     /\ back[r] # <<>>
     /\ outbox' = [outbox EXCEPT ![r] = @ \ {Head(back[r])}]
     /\ back' = [back EXCEPT ![r] = Tail(@)]
-    /\ UNCHANGED <<link, sSees, rSees, gone, ep, ch, queue, sent, big, to, name, rname, log, typing, types, drops>>
+    /\ UNCHANGED <<link, sSees, rSees, gone, ep, ch, queue, sent, big, to, name, rname, log, typing, types, drops, held>>
 
 SLeave(r) ==
     /\ sSees[r] /\ ~link[r]
     /\ sSees' = [sSees EXCEPT ![r] = FALSE]
-    /\ UNCHANGED <<link, rSees, gone, ep, ch, back, queue, sent, big, to, outbox, name, rname, log, typing, types, drops>>
+    /\ UNCHANGED <<link, rSees, gone, ep, ch, back, queue, sent, big, to, outbox, name, rname, log, typing, types, drops, held>>
 
 RLeave(r) ==
     /\ rSees[r] /\ ~link[r]
     /\ rSees' = [rSees EXCEPT ![r] = FALSE]
     /\ typing' = IF Bug = "linger" THEN typing ELSE [typing EXCEPT ![r] = FALSE]
-    /\ UNCHANGED <<link, sSees, gone, ep, ch, back, queue, sent, big, to, outbox, name, rname, log, types, drops>>
+    /\ UNCHANGED <<link, sSees, gone, ep, ch, back, queue, sent, big, to, outbox, name, rname, log, types, drops, held>>
 
 Drop(r) ==
     /\ link[r] /\ drops < MaxDrops
     /\ drops' = drops + 1
     /\ link' = [link EXCEPT ![r] = FALSE]
     /\ ch' = [ch EXCEPT ![r] = <<>>] /\ back' = [back EXCEPT ![r] = <<>>]
-    /\ UNCHANGED <<sSees, rSees, gone, ep, queue, sent, big, to, outbox, name, rname, log, typing, types>>
+    /\ UNCHANGED <<sSees, rSees, gone, ep, queue, sent, big, to, outbox, name, rname, log, typing, types, held>>
 
 \* r closed the page.
 Quit(r) ==
     /\ ~link[r] /\ ~gone[r]
     /\ gone' = [gone EXCEPT ![r] = TRUE]
-    /\ UNCHANGED <<link, sSees, rSees, ep, ch, back, queue, sent, big, to, outbox, name, rname, log, typing, types, drops>>
+    /\ UNCHANGED <<link, sSees, rSees, ep, ch, back, queue, sent, big, to, outbox, name, rname, log, typing, types, drops, held>>
 
 \* r is back: it sees a new peer, "Someone"; S greets it and queues its outbox again.
 Rejoin(r) ==
@@ -187,10 +189,15 @@ Rejoin(r) ==
     /\ ep' = [ep EXCEPT ![r] = @ + 1]
     /\ rname' = [rname EXCEPT ![r] = 0]
     /\ ch' = [ch EXCEPT ![r] = IF Bug = "nohello" THEN <<>> ELSE <<Small("hello", name)>>]
-    /\ LET again == IF Bug = "noresend" THEN <<>> ELSE Sorted(outbox[r])
-       IN  queue' = queue \o [i \in 1..Len(again) |->
+    \* What was held is now for r, and goes out with the rest of r's outbox.
+    /\ LET mine == IF Bug = "nohold" THEN {} ELSE held
+           again == IF Bug = "noresend" THEN <<>> ELSE Sorted(outbox[r] \cup mine)
+       IN  /\ queue' = queue \o [i \in 1..Len(again) |->
                         [n |-> again[i], at |-> [x \in Readers |-> IF x = r THEN ep[r] + 1 ELSE 0]]]
-    /\ UNCHANGED <<gone, back, sent, big, to, outbox, name, log, typing, types, drops>>
+           /\ outbox' = [outbox EXCEPT ![r] = @ \cup mine]
+           /\ to' = [n \in 1..MaxMsgs |-> IF n \in mine THEN {r} ELSE to[n]]
+    /\ held' = {}
+    /\ UNCHANGED <<gone, back, sent, big, name, log, typing, types, drops>>
 
 Next == \/ Say \/ Pump \/ Rename \/ Type
         \/ \E r \in Readers : \/ Recv(r) \/ Quiet(r) \/ SAck(r) \/ SLeave(r) \/ RLeave(r)
@@ -224,5 +231,9 @@ Arrives == \A r \in Readers : \A n \in 1..MaxMsgs :
 \* And S finds out: the receipt comes, or S sees that the reader left with the message unconfirmed.
 Known == \A r \in Readers : \A n \in 1..MaxMsgs :
     (sent >= n /\ r \in to[n]) ~> (n \notin outbox[r] \/ (gone[r] /\ ~sSees[r]))
+
+\* A message written while S saw nobody is handed to someone when someone comes, unless all have gone for good.
+HeldGoes == \A n \in 1..MaxMsgs :
+    (n \in held) ~> ((n \notin held /\ to[n] # {}) \/ \A r \in Readers : gone[r])
 
 =============================================================================
