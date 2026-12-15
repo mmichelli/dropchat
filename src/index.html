@@ -142,6 +142,7 @@ main { flex: 1; min-height: 0; display: flex; }
 @keyframes rise { from { transform: translateY(14px); opacity: 0; } }
 .msg.me { align-self: flex-end; align-items: flex-end; }
 .msg .meta { font: 500 11px var(--mono); letter-spacing: .04em; text-transform: uppercase; color: var(--muted); padding: 0 4px; }
+.msg .meta.missed { color: var(--red); }
 .bubble { background: var(--c, var(--pink)); border-radius: 18px 18px 18px 4px; padding: 9px 15px; white-space: pre-wrap; overflow-wrap: anywhere; }
 .msg.me .bubble { background: var(--blue); color: #fff; border-radius: 18px 18px 4px 18px; }
 .bubble a { color: inherit; font-weight: 600; text-underline-offset: 3px; }

@@ -1,7 +1,11 @@
 ------------------------------ MODULE Transfer ------------------------------
 (***************************************************************************)
-(* File transfer in Dropchat (`src/app.js`, "files"), between a sender S  *)
-(* with one file of N pieces and a receiver R.                            *)
+(* File transfer in Dropchat (`src/app.js`, "files"): a sender S with one *)
+(* file of N pieces, and the receivers in `Receivers`.  S has its own     *)
+(* connection and its own transfers with each receiver; what they share   *)
+(* is the file, which S can take back from all of them at once.  Below,   *)
+(* R is any one receiver, and every variable but `has` is kept per        *)
+(* receiver.                                                               *)
 (*                                                                         *)
 (* The connection is as Trystero 0.27 gives it (read from its source):    *)
 (*                                                                         *)
@@ -35,24 +39,25 @@
 (***************************************************************************)
 EXTENDS Naturals, Sequences
 
-CONSTANTS N, MaxTries, MaxDrops, Bug
+CONSTANTS Receivers, N, MaxTries, MaxDrops, Bug
 
 VARIABLES
-    link,    \* the connection is alive
-    sSees,   \* S: R is in the room (`peers`)
-    rSees,   \* R: S is in the room
-    sr, rs,
+    link,    \* [r] the connection is alive
+    sSees,   \* [r] S: R is in the room (`peers`)
+    rSees,   \* [r] R: S is in the room
+    sr, rs,  \* [r] the channels
     has,     \* S: the file is offered (`myFiles`)
-    sendT,   \* S: the transfer it sends, or 0 (`sends`)
-    sendI,   \* S: pieces of it sent
-    card,    \* R: the file card: "none", "live" or "away"
-    recvT,   \* R: the transfer it receives, or 0 (`recvs`)
-    got,     \* R: the piece numbers written so far, in order
-    held,    \* R: the piece that waits at the gate, or None
-    fin,     \* R: "that was all" came for `recvT`, and a piece was still at the gate
-    tries, drops,
-    saves,   \* history: what R saved, each a sequence of piece numbers
-    odd,     \* history: R stopped with "Something odd came through" or "Only part of it arrived"
+    sendT,   \* [r] S: the transfer it sends to R, or 0 (`sends`)
+    sendI,   \* [r] S: pieces of it sent
+    card,    \* [r] R: the file card: "none", "live" or "away"
+    recvT,   \* [r] R: the transfer it receives, or 0 (`recvs`)
+    got,     \* [r] R: the piece numbers written so far, in order
+    held,    \* [r] R: the piece that waits at the gate, or None
+    fin,     \* [r] R: "that was all" came for `recvT`, and a piece was still at the gate
+    tries,   \* [r]
+    drops,
+    saves,   \* history: what the receivers saved, each a sequence of piece numbers
+    odd,     \* history: a receiver stopped with "Something odd came through" or "Only part of it arrived"
     late     \* history: S completed a transfer after it took the file back
 
 vars == <<link, sSees, rSees, sr, rs, has, sendT, sendI, card, recvT, got, held, fin,
@@ -63,187 +68,196 @@ None == M("none", 0, 0)
 Has(q, k, t) == \E j \in 1..Len(q) : q[j].k = k /\ q[j].t = t
 Without(q, j) == SubSeq(q, 1, j - 1) \o SubSeq(q, j + 1, Len(q))
 Whole == [j \in 1..N |-> j]
+All(v) == [r \in Receivers |-> v]
 
 \* What a side sends reaches the channel only if it thinks the peer is there and the connection is alive.
-SOut(msgs) == IF sSees /\ link THEN sr \o msgs ELSE sr
-ROut(msgs) == IF rSees /\ link THEN rs \o msgs ELSE rs
+SOut(r, msgs) == IF sSees[r] /\ link[r] THEN sr[r] \o msgs ELSE sr[r]
+ROut(r, msgs) == IF rSees[r] /\ link[r] THEN rs[r] \o msgs ELSE rs[r]
 
 Init ==
-    /\ link = TRUE /\ sSees = TRUE /\ rSees = TRUE
-    /\ sr = <<M("offer", 0, 0)>> /\ rs = <<>>
-    /\ has = TRUE /\ sendT = 0 /\ sendI = 0
-    /\ card = "none" /\ recvT = 0 /\ got = <<>> /\ held = None /\ fin = FALSE
-    /\ tries = 0 /\ drops = 0 /\ saves = {} /\ odd = FALSE /\ late = FALSE
+    /\ link = All(TRUE) /\ sSees = All(TRUE) /\ rSees = All(TRUE)
+    /\ sr = All(<<M("offer", 0, 0)>>) /\ rs = All(<<>>)
+    /\ has = TRUE /\ sendT = All(0) /\ sendI = All(0)
+    /\ card = All("none") /\ recvT = All(0) /\ got = All(<<>>) /\ held = All(None) /\ fin = All(FALSE)
+    /\ tries = All(0) /\ drops = 0 /\ saves = {} /\ odd = FALSE /\ late = FALSE
 
 ----------------------------------------------------------------------------
 (* The sender *)
 
-\* "Remove".  A transfer of the file stops, and R is told why, unless Bug = "keep".
+\* "Remove".  Every transfer of the file stops, and each receiver is told why, unless Bug = "keep".
 SRemove ==
     /\ has
     /\ has' = FALSE
-    /\ LET stops == sendT # 0 /\ Bug # "keep"
-       IN  /\ sendT' = IF stops THEN 0 ELSE sendT
-           /\ sr' = SOut(<<M("unoffer", 0, 0)>> \o (IF stops THEN <<M("fin", sendT, 0)>> ELSE <<>>))
+    /\ LET stops(r) == sendT[r] # 0 /\ Bug # "keep"
+       IN  /\ sendT' = [r \in Receivers |-> IF stops(r) THEN 0 ELSE sendT[r]]
+           /\ sr' = [r \in Receivers |-> SOut(r, <<M("unoffer", 0, 0)>> \o
+                        (IF stops(r) THEN <<M("fin", sendT[r], 0)>> ELSE <<>>))]
     /\ UNCHANGED <<link, sSees, rSees, rs, sendI, card, recvT, got, held, fin, tries, drops, saves, odd, late>>
 
-SPiece ==
-    /\ sendT # 0 /\ sendI < N
-    /\ sendI' = sendI + 1
-    /\ sr' = SOut(<<M("piece", sendT, sendI + 1)>>)
+SPiece(r) ==
+    /\ sendT[r] # 0 /\ sendI[r] < N
+    /\ sendI' = [sendI EXCEPT ![r] = @ + 1]
+    /\ sr' = [sr EXCEPT ![r] = SOut(r, <<M("piece", sendT[r], sendI[r] + 1)>>)]
     /\ UNCHANGED <<link, sSees, rSees, rs, has, sendT, card, recvT, got, held, fin, tries, drops, saves, odd, late>>
 
-SFin ==
-    /\ sendT # 0 /\ sendI = N
-    /\ sr' = SOut(<<M("fin", sendT, 1)>>)
-    /\ sendT' = 0
+SFin(r) ==
+    /\ sendT[r] # 0 /\ sendI[r] = N
+    /\ sr' = [sr EXCEPT ![r] = SOut(r, <<M("fin", sendT[r], 1)>>)]
+    /\ sendT' = [sendT EXCEPT ![r] = 0]
     /\ late' = (late \/ ~has)
     /\ UNCHANGED <<link, sSees, rSees, rs, has, sendI, card, recvT, got, held, fin, tries, drops, saves, odd>>
 
 \* The file can no longer be read on S's computer.
-SFail ==
-    /\ sendT # 0
-    /\ sr' = SOut(<<M("fin", sendT, 0)>>)
-    /\ sendT' = 0
+SFail(r) ==
+    /\ sendT[r] # 0
+    /\ sr' = [sr EXCEPT ![r] = SOut(r, <<M("fin", sendT[r], 0)>>)]
+    /\ sendT' = [sendT EXCEPT ![r] = 0]
     /\ UNCHANGED <<link, sSees, rSees, rs, has, sendI, card, recvT, got, held, fin, tries, drops, saves, odd, late>>
 
-SRecv ==
-    /\ rs # <<>>
-    /\ LET m == Head(rs)
+SRecv(r) ==
+    /\ rs[r] # <<>>
+    /\ LET m == Head(rs[r])
            starts == m.k = "want" /\ has
-       IN  /\ rs' = Tail(rs)
-           /\ sendT' = IF starts THEN m.t ELSE IF m.k = "stop" /\ m.t = sendT THEN 0 ELSE sendT
-           /\ sendI' = IF starts THEN 0 ELSE sendI
-           /\ sr' = IF m.k = "want" /\ ~has /\ Bug # "silent" THEN SOut(<<M("fin", m.t, 0)>>) ELSE sr
+       IN  /\ rs' = [rs EXCEPT ![r] = Tail(@)]
+           /\ sendT' = [sendT EXCEPT ![r] = IF starts THEN m.t ELSE IF m.k = "stop" /\ m.t = @ THEN 0 ELSE @]
+           /\ sendI' = [sendI EXCEPT ![r] = IF starts THEN 0 ELSE @]
+           /\ sr' = IF m.k = "want" /\ ~has /\ Bug # "silent"
+                    THEN [sr EXCEPT ![r] = SOut(r, <<M("fin", m.t, 0)>>)] ELSE sr
     /\ UNCHANGED <<link, sSees, rSees, has, card, recvT, got, held, fin, tries, drops, saves, odd, late>>
 
-\* S sees R leave: what it was sending ends ("left before it finished").
-SLeave ==
-    /\ sSees /\ ~link
-    /\ sSees' = FALSE
-    /\ sendT' = 0
+\* S sees R leave: what it was sending to R ends ("left before it finished").
+SLeave(r) ==
+    /\ sSees[r] /\ ~link[r]
+    /\ sSees' = [sSees EXCEPT ![r] = FALSE]
+    /\ sendT' = [sendT EXCEPT ![r] = 0]
     /\ UNCHANGED <<link, rSees, sr, rs, has, sendI, card, recvT, got, held, fin, tries, drops, saves, odd, late>>
 
 ----------------------------------------------------------------------------
-(* The receiver *)
+(* A receiver *)
 
 \* "Download", "Try again" or "Download again": a new transfer with a new id.
-RDownload ==
-    /\ rSees /\ card = "live" /\ recvT = 0 /\ tries < MaxTries
-    /\ tries' = tries + 1
-    /\ recvT' = tries + 1
-    /\ got' = <<>>
-    /\ fin' = FALSE
-    /\ rs' = ROut(<<M("want", tries + 1, 0)>>)
+RDownload(r) ==
+    /\ rSees[r] /\ card[r] = "live" /\ recvT[r] = 0 /\ tries[r] < MaxTries
+    /\ tries' = [tries EXCEPT ![r] = @ + 1]
+    /\ recvT' = [recvT EXCEPT ![r] = tries[r] + 1]
+    /\ got' = [got EXCEPT ![r] = <<>>]
+    /\ fin' = [fin EXCEPT ![r] = FALSE]
+    /\ rs' = [rs EXCEPT ![r] = ROut(r, <<M("want", tries[r] + 1, 0)>>)]
     /\ UNCHANGED <<link, sSees, rSees, sr, has, sendT, sendI, card, held, drops, saves, odd, late>>
 
 \* "Cancel", or the file could not be written: R stops and tells S to stop.
-RCancel ==
-    /\ recvT # 0
-    /\ rs' = ROut(<<M("stop", recvT, 0)>>)
-    /\ recvT' = 0
+RCancel(r) ==
+    /\ recvT[r] # 0
+    /\ rs' = [rs EXCEPT ![r] = ROut(r, <<M("stop", recvT[r], 0)>>)]
+    /\ recvT' = [recvT EXCEPT ![r] = 0]
     /\ UNCHANGED <<link, sSees, rSees, sr, has, sendT, sendI, card, got, held, fin, tries, drops, saves, odd, late>>
 
 \* A piece comes off the channel and waits at the gate.
-RTake ==
-    /\ sr # <<>> /\ Head(sr).k = "piece" /\ held = None
-    /\ held' = Head(sr)
-    /\ sr' = Tail(sr)
+RTake(r) ==
+    /\ sr[r] # <<>> /\ Head(sr[r]).k = "piece" /\ held[r] = None
+    /\ held' = [held EXCEPT ![r] = Head(sr[r])]
+    /\ sr' = [sr EXCEPT ![r] = Tail(@)]
     /\ UNCHANGED <<link, sSees, rSees, rs, has, sendT, sendI, card, recvT, got, fin, tries, drops, saves, odd, late>>
 
 \* The gate opens: the piece is written, and counted.
-RGate ==
-    /\ held # None
-    /\ held' = None
-    /\ LET mine == recvT # 0 /\ (held.t = recvT \/ Bug = "mix")
-           more == Append(got, held.i)
+RGate(r) ==
+    /\ held[r] # None
+    /\ held' = [held EXCEPT ![r] = None]
+    /\ LET mine == recvT[r] # 0 /\ (held[r].t = recvT[r] \/ Bug = "mix")
+           more == Append(got[r], held[r].i)
            over == mine /\ Len(more) > N
-           saved == mine /\ fin /\ Len(more) = N
-           short == mine /\ fin /\ Len(more) < N
-       IN  /\ got' = IF mine THEN more ELSE got
-           /\ recvT' = IF over \/ saved \/ short THEN 0 ELSE recvT
+           saved == mine /\ fin[r] /\ Len(more) = N
+           short == mine /\ fin[r] /\ Len(more) < N
+       IN  /\ got' = IF mine THEN [got EXCEPT ![r] = more] ELSE got
+           /\ recvT' = IF over \/ saved \/ short THEN [recvT EXCEPT ![r] = 0] ELSE recvT
            /\ saves' = IF saved THEN saves \cup {more} ELSE saves
            /\ odd' = (odd \/ over \/ short)
-           /\ rs' = IF over \/ short THEN ROut(<<M("stop", recvT, 0)>>) ELSE rs
+           /\ rs' = IF over \/ short THEN [rs EXCEPT ![r] = ROut(r, <<M("stop", recvT[r], 0)>>)] ELSE rs
     /\ UNCHANGED <<link, sSees, rSees, sr, has, sendT, sendI, card, fin, tries, drops, late>>
 
 \* A small message is handled.  It may pass pieces that are before it on the channel; "that was all" may not.
-RSmall(j) ==
-    /\ sr[j].k # "piece"
-    /\ \A k \in 1..(j - 1) : sr[k].k = "piece"
-    /\ (sr[j].k = "fin" /\ sr[j].i = 1) => j = 1
-    /\ LET m == sr[j]
-           mine == recvT # 0 /\ m.k = "fin" /\ (m.t = recvT \/ Bug = "mix")
-           gate == held # None /\ Bug # "race"
-           saved == mine /\ m.i = 1 /\ Len(got) = N
-           waits == mine /\ m.i = 1 /\ Len(got) # N /\ gate
-           short == mine /\ m.i = 1 /\ Len(got) # N /\ ~gate
-       IN  /\ sr' = Without(sr, j)
-           /\ card' = CASE m.k = "offer" -> "live"
-                        [] m.k = "unoffer" /\ card # "none" -> "away"
-                        [] OTHER -> card
-           /\ fin' = IF waits THEN TRUE ELSE fin
-           /\ recvT' = IF mine /\ ~waits THEN 0 ELSE recvT
-           /\ saves' = IF saved THEN saves \cup {got} ELSE saves
+RSmall(r, j) ==
+    /\ sr[r][j].k # "piece"
+    /\ \A k \in 1..(j - 1) : sr[r][k].k = "piece"
+    /\ (sr[r][j].k = "fin" /\ sr[r][j].i = 1) => j = 1
+    /\ LET m == sr[r][j]
+           mine == recvT[r] # 0 /\ m.k = "fin" /\ (m.t = recvT[r] \/ Bug = "mix")
+           gate == held[r] # None /\ Bug # "race"
+           saved == mine /\ m.i = 1 /\ Len(got[r]) = N
+           waits == mine /\ m.i = 1 /\ Len(got[r]) # N /\ gate
+           short == mine /\ m.i = 1 /\ Len(got[r]) # N /\ ~gate
+       IN  /\ sr' = [sr EXCEPT ![r] = Without(@, j)]
+           /\ card' = [card EXCEPT ![r] = CASE m.k = "offer" -> "live"
+                                            [] m.k = "unoffer" /\ @ # "none" -> "away"
+                                            [] OTHER -> @]
+           /\ fin' = IF waits THEN [fin EXCEPT ![r] = TRUE] ELSE fin
+           /\ recvT' = IF mine /\ ~waits THEN [recvT EXCEPT ![r] = 0] ELSE recvT
+           /\ saves' = IF saved THEN saves \cup {got[r]} ELSE saves
            /\ odd' = (odd \/ short)
-           /\ rs' = IF short THEN ROut(<<M("stop", recvT, 0)>>) ELSE rs
+           /\ rs' = IF short THEN [rs EXCEPT ![r] = ROut(r, <<M("stop", recvT[r], 0)>>)] ELSE rs
     /\ UNCHANGED <<link, sSees, rSees, has, sendT, sendI, got, held, tries, drops, late>>
 
-RRecv == \E j \in 1..Len(sr) : RSmall(j)
+RRecv(r) == \E j \in 1..Len(sr[r]) : RSmall(r, j)
 
 \* R sees S leave: the download fails ("the sender left"), and the card goes away.
-RLeave ==
-    /\ rSees /\ ~link
-    /\ rSees' = FALSE
-    /\ recvT' = 0
-    /\ held' = None
-    /\ card' = IF card = "live" THEN "away" ELSE card
+RLeave(r) ==
+    /\ rSees[r] /\ ~link[r]
+    /\ rSees' = [rSees EXCEPT ![r] = FALSE]
+    /\ recvT' = [recvT EXCEPT ![r] = 0]
+    /\ held' = [held EXCEPT ![r] = None]
+    /\ card' = [card EXCEPT ![r] = IF @ = "live" THEN "away" ELSE @]
     /\ UNCHANGED <<link, sSees, sr, rs, has, sendT, sendI, got, fin, tries, drops, saves, odd, late>>
 
 ----------------------------------------------------------------------------
-(* The connection *)
+(* The connections *)
 
-\* The connection dies, and what was on its way is lost.  Neither side knows yet.
-Drop ==
-    /\ link /\ drops < MaxDrops
+\* A connection dies, and what was on its way is lost.  Neither side knows yet.
+Drop(r) ==
+    /\ link[r] /\ drops < MaxDrops
     /\ drops' = drops + 1
-    /\ link' = FALSE /\ sr' = <<>> /\ rs' = <<>>
+    /\ link' = [link EXCEPT ![r] = FALSE]
+    /\ sr' = [sr EXCEPT ![r] = <<>>] /\ rs' = [rs EXCEPT ![r] = <<>>]
     /\ UNCHANGED <<sSees, rSees, has, sendT, sendI, card, recvT, got, held, fin, tries, saves, odd, late>>
 
 \* Both sides have seen the other leave, and now see it join: S offers its file again.
-Rejoin ==
-    /\ ~link /\ ~sSees /\ ~rSees
-    /\ link' = TRUE /\ sSees' = TRUE /\ rSees' = TRUE
-    /\ sr' = IF has THEN <<M("offer", 0, 0)>> ELSE <<>>
+Rejoin(r) ==
+    /\ ~link[r] /\ ~sSees[r] /\ ~rSees[r]
+    /\ link' = [link EXCEPT ![r] = TRUE]
+    /\ sSees' = [sSees EXCEPT ![r] = TRUE] /\ rSees' = [rSees EXCEPT ![r] = TRUE]
+    /\ sr' = [sr EXCEPT ![r] = IF has THEN <<M("offer", 0, 0)>> ELSE <<>>]
     /\ UNCHANGED <<rs, has, sendT, sendI, card, recvT, got, held, fin, tries, drops, saves, odd, late>>
 
-Next == SRemove \/ SPiece \/ SFin \/ SFail \/ SRecv \/ SLeave
-        \/ RDownload \/ RCancel \/ RTake \/ RGate \/ RRecv \/ RLeave
-        \/ Drop \/ Rejoin
+Next == \/ SRemove
+        \/ \E r \in Receivers :
+            \/ SPiece(r) \/ SFin(r) \/ SFail(r) \/ SRecv(r) \/ SLeave(r)
+            \/ RDownload(r) \/ RCancel(r) \/ RTake(r) \/ RGate(r) \/ RRecv(r) \/ RLeave(r)
+            \/ Drop(r) \/ Rejoin(r)
 
 \* Messages are handled, S keeps sending, each side notices a dead connection, and it comes back.
 Spec == Init /\ [][Next]_vars
-        /\ WF_vars(SRecv) /\ WF_vars(RRecv) /\ WF_vars(RTake) /\ WF_vars(RGate)
-        /\ WF_vars(SPiece \/ SFin) /\ WF_vars(SLeave) /\ WF_vars(RLeave) /\ WF_vars(Rejoin)
+        /\ \A r \in Receivers :
+            /\ WF_vars(SRecv(r)) /\ WF_vars(RRecv(r)) /\ WF_vars(RTake(r)) /\ WF_vars(RGate(r))
+            /\ WF_vars(SPiece(r) \/ SFin(r)) /\ WF_vars(SLeave(r)) /\ WF_vars(RLeave(r)) /\ WF_vars(Rejoin(r))
 
 ----------------------------------------------------------------------------
 
-\* Whatever R saves is the whole file, every piece once and in order.
+\* Whatever a receiver saves is the whole file, every piece once and in order.
 Integrity == saves \subseteq {Whole}
 
-\* R never has to give up because the pieces did not add up.
+\* A receiver never has to give up because the pieces did not add up.
 NoOdd == ~odd
 
 \* S sends a transfer only while R receives it, R's "stop" is on its way, or the connection is dead.
-Wanted == sendT # 0 => (recvT = sendT \/ Has(rs, "stop", sendT) \/ ~link)
+Wanted == \A r \in Receivers :
+    sendT[r] # 0 => (recvT[r] = sendT[r] \/ Has(rs[r], "stop", sendT[r]) \/ ~link[r])
 
 \* S never completes a transfer of a file it took back.
 TakenBack == ~late
 
 \* Every download ends: saved, cancelled or stopped with a reason.
-Settles == (recvT # 0) ~> (recvT = 0)
+Settles == \A r \in Receivers : (recvT[r] # 0) ~> (recvT[r] = 0)
 
 \* An offered file can be downloaded, also after the connection came back.
-Available == (link /\ has) ~> (card = "live" \/ ~has)
+Available == \A r \in Receivers : (link[r] /\ has) ~> (card[r] = "live" \/ ~has)
 
 =============================================================================

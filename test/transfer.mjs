@@ -76,11 +76,14 @@ await a.setInputFiles('#fileInput', shots + '/keep.bin')
 const bKeep = b.locator('.file', {hasText: 'keep.bin'})
 await bKeep.getByRole('button', {name: 'Download'}).click()
 await a.locator('.file', {hasText: 'keep.bin'}).getByText(/Sending to Bob · \d+%/).waitFor({timeout: 20000})
-// The question itself cannot be driven here, so the event is sent by hand: it must be answered by the app's
-// listener, and the library's listener, which leaves the room, must not run.
-const stopped = await b.evaluate(() => !window.dispatchEvent(new Event('beforeunload', {cancelable: true})))
-if (!stopped) fail('no "leave page?" question during a transfer')
+// Bob tries to go to another page. The browser asks "Leave page?", and the answer is no.
+let asked = ''
+b.once('dialog', d => { asked = d.type(); d.dismiss() })
+await b.evaluate(() => { location.href = 'about:blank' })
+for (let i = 0; i < 50 && !asked; i++) await b.waitForTimeout(100)
+if (asked !== 'beforeunload') fail('no "leave page?" question during a transfer')
 await b.waitForTimeout(1500)
+if (!b.url().includes('localhost')) fail('the page went away although the answer was no')
 if (await a.locator('.sys', {hasText: 'Bob has left'}).count()) fail('the room was left although the person stayed')
 await bKeep.getByText('Saved.').waitFor({timeout: 40000})
 console.log('stay on page ok')

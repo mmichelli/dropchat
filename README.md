@@ -9,6 +9,8 @@ No server of its own: public Nostr relays only introduce the browsers to each ot
 - `node test/e2e.mjs` runs a two-browser test against a local relay (needs Playwright).
 - `node test/print.mjs` runs the printing flow in two browsers.
 - `node test/transfer.mjs` runs the order-sensitive cases with a slow disk: a small last piece, a file taken back mid-transfer, staying on the page, and a long chat message.
+- `node test/room.mjs` runs three browsers in one room: a message to two readers, two downloads of one file at once, two printers, a full disk, a call started and stopped at once, a connection that drops as a message is sent, and the typing notice.
+- `npm test` builds and runs those four.
 - Append `?relay=wss://your-relay.example` to use your own Nostr relay instead of the public ones.
 
 Limits: no TURN relay, so two people behind strict networks may fail to connect. Firefox and Safari hold a
@@ -28,20 +30,29 @@ those clicks.
 
 ## Specification
 
-`tla/` holds TLA+ specifications of the three protocols, checked with the TLC model checker:
+`tla/` holds TLA+ specifications of the four protocols, checked with the TLC model checker:
 
-- `Chat.tla`: messages and names. Messages show in the order written, each at most once; the name shown is the sender's.
-- `Transfer.tla`: offer, download, cancel, take back. A saved file is whole and in order; every download ends; nothing is
-  sent that nobody waits for; a file taken back is not delivered afterwards.
-- `Printing.tla`: sharing a printer and asking it to print. "Printed" is only said after the person at the printer
-  confirmed it; a request never outlives its file or the sharing; every request gets an answer.
+- `Chat.tla`: messages, receipts, names and the typing notice, for one writer and any number of readers. Messages show
+  in the order written, each once; a message reaches every reader it was written for unless that reader has gone for
+  good, and the writer finds out which; what the writer takes as delivered is on the reader's screen; the name shown is
+  the writer's; "is typing" is never shown for someone who has left.
+- `Transfer.tla`: offer, download, cancel, take back, for one sender and any number of receivers. A saved file is whole
+  and in order; every download ends; nothing is sent that nobody waits for; a file taken back is not delivered
+  afterwards, to anyone.
+- `Printing.tla`: sharing a printer and asking it to print, for any number of senders and printers. "Printed" is only
+  said after the person at the printer confirmed it; a request never outlives its file or the sharing; only a real PDF
+  or picture gets as far as the Print button; every request gets an answer.
+- `Media.tla`: calls and screen sharing, for one person sending and any number watching. A picture that has stopped is
+  never shown, also when its stream arrives after the message that says it stopped; when the sender stops the picture
+  goes; while it keeps sending everyone gets to see it, also someone who dropped out and came back.
 
-All three model the connection as Trystero 0.27 really behaves (read from its source): the connection can die and come
-back, each side notices by itself, what was on its way is lost, a small message can overtake a large one, and a small
-last piece can still wait for the disk when "that was all" arrives. Each rule of the code has a `*_*.cfg` mutant that
-takes it out and must fail. `tla/check.sh` runs everything (needs Java and `tla2tools.jar` from
+All four model the connection as Trystero 0.27 really behaves (read from its source): a connection can die and come
+back, each side notices by itself, what was on its way is lost and the sender is not told, a small message can overtake
+a large one, a small last piece can still wait for the disk when "that was all" arrives, and a stream travels apart
+from the messages about it. Each rule of the code has a mutant configuration that takes it out and must fail.
+`tla/check.sh` runs all 28 configurations in about four minutes (needs Java and `tla2tools.jar` from
 <https://github.com/tlaplus/tlaplus/releases>; set `TLA2TOOLS` to its path).
 
-Left out of the models: rooms of three or more (each pair is modelled on its own), the typing notice, calls and screen
-sharing, and the bytes of the file-type check. Known and unchanged: chat has no receipts, so a message that is on its
-way when the connection dies is lost without the writer being told.
+The checks are for small rooms: the full properties with one other person, and again with two others under tighter
+limits (fewer messages, pieces and drops), because the number of states grows fast. A model is also not the code: the
+browser tests are what tie the two together.

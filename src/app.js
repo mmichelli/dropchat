@@ -186,6 +186,7 @@ async function enterRoom(secret, firstFiles = []) {
     fin: room.makeAction('fin'),
     stop: room.makeAction('stop'),
     media: room.makeAction('media'),
+    ack: room.makeAction('ack'),
     printer: room.makeAction('printer'),
     print: room.makeAction('print'),
     printed: room.makeAction('printed')
@@ -197,6 +198,19 @@ async function enterRoom(secret, firstFiles = []) {
   $('name').value = myName
   const nameOf = id => peers.get(id)?.name || 'Someone'
   const quiet = p => p.catch(() => {})
+  const localStreams = {cam: null, screen: null}
+  const gens = {cam: 0, screen: 0} // the number of the current call / screen share
+  let genCount = 0
+
+  // ---------- chat receipts ----------
+  // A message is "delivered" to a person only when their page says so. Until then it stays in
+  // that person's outbox; if they drop out and come back (same page, same id) it is sent again,
+  // and the reader shows each message id once however often it arrives.
+  let msgCount = 0
+  let msgQueue = Promise.resolve()
+  const outbox = new Map() // peerId -> Map(id -> {text, bubble})
+  const seenMsgs = new Map() // peerId -> Set of ids already shown
+  const typers = new Map()
 
   function setStatus(kind, text) {
     $('status').className = kind
@@ -251,8 +265,10 @@ async function enterRoom(secret, firstFiles = []) {
     quiet(A.hello.send({name: myName}, {target: peerId}))
     for (const f of myFiles.values()) quiet(A.offer.send(f.info, {target: peerId}))
     if (sharingPrinter) quiet(A.printer.send({on: true}, {target: peerId}))
+    // Same person back after a drop: send again, oldest first, whatever they never confirmed.
+    for (const m of outbox.get(peerId)?.values() || []) sendMsg(m, [peerId])
     for (const [kind, stream] of Object.entries(localStreams)) {
-      if (stream) quiet(room.addStream(stream, {target: peerId, metadata: {kind}}))
+      if (stream) quiet(room.addStream(stream, {target: peerId, metadata: {kind, gen: gens[kind]}}))
     }
   }, {replay: true})
 
@@ -262,6 +278,9 @@ async function enterRoom(secret, firstFiles = []) {
     sys(`${p.name} has left.`)
     peers.delete(peerId)
     renderPeople()
+    clearTimeout(typers.get(peerId))
+    if (typers.delete(peerId)) renderTyping()
+    for (const m of outbox.get(peerId)?.values() || []) { m.missed.set(peerId, p.name); renderMissed(m) }
     for (const r of [...recvs.values()]) if (r.peerId === peerId) failRecv(r, 'The sender left before it finished.')
     for (const c of offerCards.values()) if (c.peerId === peerId && !c.done) c.gone()
     for (const key of [...tiles.keys()]) if (key.startsWith(peerId + ':')) removeTile(key)
@@ -338,8 +357,41 @@ async function enterRoom(secret, firstFiles = []) {
     linkify(b, text)
   }
 
+  // Hand a message to the people still waiting for it. One at a time, in order, so a short
+  // message can never pass a long one on the way.
+  // A send waits its turn for the people as they are now. Someone who drops and comes back
+  // while it waits is skipped: their return queues everything they are owed, oldest first,
+  // and this one must not get there ahead of an older one.
+  function sendMsg(m, to) {
+    const then = to.map(id => peers.get(id))
+    msgQueue = msgQueue.then(() => {
+      const target = to.filter((id, i) => peers.get(id) === then[i] && m.waiting.has(id))
+      return target.length ? A.msg.send({id: m.id, text: m.text}, {target}) : null
+    }).catch(() => {})
+  }
+  function renderMissed(m) {
+    for (const id of [...m.missed.keys()]) if (!m.waiting.has(id)) m.missed.delete(id)
+    const names = [...m.missed.values()]
+    if (!names.length) { m.note?.remove(); m.note = null; return }
+    if (!m.note) { m.note = el('div', 'meta missed'); m.bubble.msg.append(m.note) }
+    m.note.textContent = `${names.join(', ')} left. This may not have arrived.`
+  }
+  A.ack.onMessage((id, {peerId}) => {
+    const m = outbox.get(peerId)?.get(id)
+    if (!m) return
+    outbox.get(peerId).delete(id)
+    m.waiting.delete(peerId)
+    renderMissed(m)
+  })
+
   A.msg.onMessage((data, {peerId}) => {
-    if (typeof data?.text !== 'string') return
+    if (typeof data?.text !== 'string' || !peers.has(peerId)) return
+    if (data.id != null) {
+      quiet(A.ack.send(data.id, {target: peerId})) // also for a repeat: the first receipt may have been lost
+      if (!seenMsgs.has(peerId)) seenMsgs.set(peerId, new Set())
+      if (seenMsgs.get(peerId).has(data.id)) return
+      seenMsgs.get(peerId).add(data.id)
+    }
     say(bubble(nameOf(peerId), false, Date.now(), peerId), data.text.slice(0, 20000))
     typers.delete(peerId)
     renderTyping()
@@ -351,14 +403,18 @@ async function enterRoom(secret, firstFiles = []) {
     const text = $('text').value.trim()
     if (!text) return
     $('text').value = ''
-    say(bubble('', true, Date.now()), text)
+    const b = bubble('', true, Date.now())
+    say(b, text)
     log.scrollTop = log.scrollHeight
-    if (!peers.size) sys('Nobody else is here yet, so that went to nobody.')
-    else msgQueue = msgQueue.then(() => A.msg.send({text})).catch(() => sys('That one may not have got through.', true))
+    if (!peers.size) return void sys('Nobody else is here yet, so that went to nobody.')
+    const m = {id: ++msgCount, text, bubble: b, waiting: new Set(peers.keys()), missed: new Map(), note: null}
+    for (const id of m.waiting) {
+      if (!outbox.has(id)) outbox.set(id, new Map())
+      outbox.get(id).set(m.id, m)
+    }
+    sendMsg(m, [...m.waiting])
   }
-  let msgQueue = Promise.resolve()
 
-  const typers = new Map()
   let lastTyping = 0
   $('text').oninput = () => {
     if (peers.size && Date.now() - lastTyping > 2000) {
@@ -557,6 +613,7 @@ async function enterRoom(secret, firstFiles = []) {
       pr.bar.remove()
       const why =
         ac.taken ? 'You took it back.' :
+        ac.disk ? `${who} couldn’t save it, so it stopped.` :
         e?.kind === 'aborted' || e?.kind === 'rejected' ? `${who} cancelled.` :
         e?.kind === 'disconnected' ? `${who} left before it finished.` :
         e?.name === 'NotReadableError' || e?.name === 'NotFoundError' ? 'That file has moved or changed on your computer. Add it again.' :
@@ -571,7 +628,9 @@ async function enterRoom(secret, firstFiles = []) {
   })
   A.stop.onMessage((data, {peerId}) => {
     const ac = sends.get(String(data?.t))
-    if (ac?.peer === peerId) ac.abort()
+    if (ac?.peer !== peerId) return
+    ac.disk = !!data.disk
+    ac.abort()
   })
 
   // ---------- files: receiving ----------
@@ -717,7 +776,7 @@ async function enterRoom(secret, firstFiles = []) {
   function failRecv(r, text, told) {
     if (r.over) return
     // The sender may still be sending: tell it to stop, unless it ended the transfer itself or has left.
-    if (!told && peers.has(r.peerId)) quiet(A.stop.send({t: r.t}, {target: r.peerId}))
+    if (!told && peers.has(r.peerId)) quiet(A.stop.send({t: r.t, disk: /save|saving/.test(text)}, {target: r.peerId}))
     r.sink.abort()
     r.end(false, text)
   }
@@ -1007,11 +1066,15 @@ async function enterRoom(secret, firstFiles = []) {
 
   // ---------- calls and screen sharing ----------
 
-  const localStreams = {cam: null, screen: null}
-  const tiles = new Map() // `${peerId}:${kind}` -> {node, who}
+  // Every start of a call or a screen share gets a number, sent with the stream and with the
+  // "stopped" message. The stream itself travels separately and can arrive after the message
+  // that says it stopped, so the receiver ignores a stream whose number has already stopped,
+  // and a "stopped" message never removes a newer stream.
+  const stopped = new Map() // `${peerId}:${kind}` -> highest number known to have stopped
+  const tiles = new Map() // `${peerId}:${kind}` -> {node, who, gen}
   const tileLabel = (peerId, kind) => `${peerId === 'me' ? 'You' : nameOf(peerId)}${kind === 'screen' ? ' · screen' : ''}`
 
-  function addTile(peerId, kind, stream, muted) {
+  function addTile(peerId, kind, stream, muted, gen = 0) {
     const key = `${peerId}:${kind}`
     removeTile(key)
     const hasVideo = stream.getVideoTracks().length > 0
@@ -1027,7 +1090,7 @@ async function enterRoom(secret, firstFiles = []) {
     else node.append(media, el('div', null, tileLabel(peerId, kind) + ' · audio'))
     $('videos').append(node)
     $('videos').hidden = false
-    tiles.set(key, {node, who})
+    tiles.set(key, {node, who, gen})
     media.play?.().catch(() => {})
   }
   function removeTile(key) {
@@ -1039,12 +1102,23 @@ async function enterRoom(secret, firstFiles = []) {
   }
 
   room.onPeerStream((stream, {peerId, metadata}) => {
+    if (!peers.has(peerId)) return
     const kind = metadata?.kind === 'screen' ? 'screen' : 'cam'
-    addTile(peerId, kind, stream, false)
+    const key = `${peerId}:${kind}`
+    const gen = Number(metadata?.gen) || 0
+    if (gen && gen <= (stopped.get(key) || 0)) return // it stopped before it got here
+    if (gen && tiles.get(key)?.gen > gen) return // a newer one is already showing
+    addTile(peerId, kind, stream, false, gen)
   })
   A.media.onMessage((data, {peerId}) => {
-    if (data?.on === false) removeTile(`${peerId}:${data.kind === 'screen' ? 'screen' : 'cam'}`)
-    else if (data?.on) sys(`${nameOf(peerId)} ${data.kind === 'screen' ? 'is showing their screen' : 'started a video call'}.`)
+    if (!peers.has(peerId)) return
+    const key = `${peerId}:${data?.kind === 'screen' ? 'screen' : 'cam'}`
+    const gen = Number(data?.gen) || 0
+    if (data?.on === false) {
+      if (!gen) return removeTile(key)
+      stopped.set(key, Math.max(gen, stopped.get(key) || 0))
+      if ((tiles.get(key)?.gen || 0) <= gen) removeTile(key)
+    } else if (data?.on) sys(`${nameOf(peerId)} ${data.kind === 'screen' ? 'is showing their screen' : 'started a video call'}.`)
   })
 
   async function startStream(kind) {
@@ -1060,10 +1134,11 @@ async function enterRoom(secret, firstFiles = []) {
       return
     }
     localStreams[kind] = stream
+    const gen = gens[kind] = ++genCount
     stream.getTracks().forEach(tr => tr.addEventListener('ended', () => { if (localStreams[kind] === stream) stopStream(kind) }))
     addTile('me', kind, stream, true)
-    try { await room.addStream(stream, {metadata: {kind}}) } catch {}
-    quiet(A.media.send({kind, on: true}))
+    try { await room.addStream(stream, {metadata: {kind, gen}}) } catch {}
+    if (localStreams[kind] === stream) quiet(A.media.send({kind, on: true, gen}))
     renderMediaButtons()
   }
   function stopStream(kind) {
@@ -1073,7 +1148,7 @@ async function enterRoom(secret, firstFiles = []) {
     try { room.removeStream(stream) } catch {}
     stream.getTracks().forEach(tr => tr.stop())
     removeTile(`me:${kind}`)
-    quiet(A.media.send({kind, on: false}))
+    quiet(A.media.send({kind, on: false, gen: gens[kind]}))
     renderMediaButtons()
   }
   function renderMediaButtons() {
