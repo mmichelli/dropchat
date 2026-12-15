@@ -108,7 +108,7 @@ function showLanding() {
     const files = droppedFiles(e)
     if (!files.length) {
       const was = veil.innerHTML
-      veil.innerHTML = 'Zip it first.<small>A folder can’t travel whole.</small>'
+      veil.innerHTML = 'Folders can’t be sent.<small>Zip it first.</small>'
       veil.hidden = false
       return void setTimeout(() => { veil.hidden = true; veil.innerHTML = was }, 2600)
     }
@@ -158,7 +158,7 @@ async function enterRoom(secret, firstFiles = []) {
 
   if (!window.RTCPeerConnection) {
     setStatus('dead', 'This browser isn’t up to it')
-    sys('This browser can’t connect two people directly. Try Chrome, Firefox, Safari or Edge.', true)
+    sys('This browser can’t do this. Try Chrome, Firefox, Safari or Edge.', true)
     return
   }
 
@@ -338,8 +338,8 @@ async function enterRoom(secret, firstFiles = []) {
   })
 
   const ERR = {
-    'peer-connect-failed': 'Couldn’t get through to the other person. One of your networks is being awkward. Try another Wi-Fi, or switch to mobile data.',
-    'relay-failed': 'Can’t get online. Check your internet, then reload this page.',
+    'peer-connect-failed': 'Couldn’t connect. Try another network.',
+    'relay-failed': 'Can’t get online.',
     'decrypt-failed': 'Someone knocked with the wrong link.',
     'room-full': 'This room is full.'
   }
@@ -403,7 +403,7 @@ async function enterRoom(secret, firstFiles = []) {
     const names = [...m.missed.values()]
     if (!names.length) { m.note?.remove(); m.note = null; return }
     if (!m.note) { m.note = el('div', 'meta missed'); m.bubble.msg.append(m.note) }
-    m.note.textContent = `${names.join(', ')} left. This may not have arrived.`
+    m.note.textContent = `May not have reached ${names.join(', ')}.`
   }
   A.ack.onMessage((id, {peerId}) => {
     const m = outbox.get(peerId)?.get(id)
@@ -437,7 +437,7 @@ async function enterRoom(secret, firstFiles = []) {
     log.scrollTop = log.scrollHeight
     const m = {id: ++msgCount, text, bubble: b, waiting: new Set(peers.keys()), missed: new Map(), note: null}
     if (!peers.size) {
-      m.holdNote = el('div', 'meta', 'Goes out when someone joins.')
+      m.holdNote = el('div', 'meta', 'Not sent yet.')
       b.msg.append(m.holdNote)
       return void held.push(m)
     }
@@ -511,11 +511,11 @@ async function enterRoom(secret, firstFiles = []) {
     pct.append(num, el('sup', null, '%'))
     const fname = el('div', 'fname', fileName)
     const meta = el('div', 'meta', 'Off we go…')
-    const keep = el('div', 'keep', 'Stay put. Closing this page stops it.')
+    const keep = el('div', 'keep', 'Keep this page open.')
     node.append(stage, names, pct, fname, meta, keep)
     host.append(node)
     host.hidden = false
-    announce(sending ? `Sending ${fileName} to ${who(toId)}. Keep this page open.` : `Receiving ${fileName} from ${who(fromId)}. Keep this page open.`)
+    announce(sending ? `Sending ${fileName} to ${who(toId)}.` : `Receiving ${fileName} from ${who(fromId)}.`)
     const place = f => {
       f = Math.max(0, Math.min(1, f))
       node.style.setProperty('--a', (26 + 94 * Math.sqrt(1 - f)).toFixed(1) + 'px')
@@ -534,7 +534,7 @@ async function enterRoom(secret, firstFiles = []) {
         pct.textContent = ok ? 'Sorted.' : 'Stopped.'
         meta.textContent = text
         announce(ok ? `${fileName} ${sending ? 'was delivered' : 'has arrived'}.` : `${fileName} stopped. ${text}`)
-        keep.textContent = ok ? 'Straight across. No copy kept anywhere.' : 'It didn’t make it.'
+        keep.textContent = ok ? '' : 'It didn’t make it.'
         setTimeout(() => { node.remove(); host.hidden = !host.children.length }, ok ? 7000 : 9000)
       }
     }
@@ -579,7 +579,7 @@ async function enterRoom(secret, firstFiles = []) {
     }
   }
 
-  const idleText = () => (peers.size ? 'Ready. Keep this page open until they have it.' : 'Waiting for someone to join.')
+  const idleText = () => (peers.size ? 'Ready.' : 'Nobody here yet.')
   function refreshOffers() { for (const f of myFiles.values()) if (f.idle) f.state.textContent = idleText() }
   function offerFiles(list) {
     for (const file of list) {
@@ -596,7 +596,7 @@ async function enterRoom(secret, firstFiles = []) {
         myFiles.delete(info.id)
         for (const ac of sends.values()) if (ac.file === info.id) { ac.taken = true; ac.abort() }
         remove.remove()
-        for (const ask of entry.asks || []) ask.settle(false, 'Taken back, so it won’t print.')
+        for (const ask of entry.asks || []) ask.settle(false, 'Taken back.')
         entry.printRow.remove()
         entry.idle = false
         state.textContent = 'Taken back.'
@@ -651,10 +651,10 @@ async function enterRoom(secret, firstFiles = []) {
       pr.bar.remove()
       const why =
         ac.taken ? 'You took it back.' :
-        ac.disk ? `${who} couldn’t save it, so it stopped.` :
+        ac.disk ? `${who} couldn’t save it.` :
         e?.kind === 'aborted' || e?.kind === 'rejected' ? `${who} cancelled.` :
         e?.kind === 'disconnected' ? `${who} left before it finished.` :
-        e?.name === 'NotReadableError' || e?.name === 'NotFoundError' ? 'That file has moved or changed on your computer. Add it again.' :
+        e?.name === 'NotReadableError' || e?.name === 'NotFoundError' ? 'The file moved or changed. Add it again.' :
         `Couldn’t get it to ${who}.`
       pr.lab.textContent = why
       w.done(false, why)
@@ -721,14 +721,14 @@ async function enterRoom(secret, firstFiles = []) {
     pr.row.hidden = true
     card.append(pr.row)
     if (!canStream && info.size > 1.5 * 1024 ** 3) {
-      card.append(el('div', 'state', 'This browser keeps the whole file in memory before saving it. For one this size, use Chrome or Edge instead.'))
+      card.append(el('div', 'state', 'Too big for this browser. Use Chrome or Edge.'))
     }
     const ctl = {
       peerId, info, done: false, partial: null, busy: false,
       gone() {
         ctl.away = true
         save.disabled = true
-        if (!ctl.done && !ctl.partial) { state.className = 'state'; state.textContent = 'Gone. The sender left or took it back.' }
+        if (!ctl.done && !ctl.partial) { state.className = 'state'; state.textContent = 'Gone.' }
         renderAll()
       },
       // The sender took the file back: what was kept of it is no use any more.
@@ -766,7 +766,7 @@ async function enterRoom(secret, firstFiles = []) {
       if (ctl.partial) return void ctl.resume()
       let sink
       try { sink = await openSink(info) } catch (e) {
-        if (e?.name !== 'AbortError') { state.className = 'state bad'; state.textContent = 'Couldn’t save there. Pick another folder.' }
+        if (e?.name !== 'AbortError') { state.className = 'state bad'; state.textContent = 'Couldn’t save there.' }
         return
       }
       if (!peers.has(peerId)) { sink.abort(); return ctl.gone() }
@@ -997,7 +997,7 @@ async function enterRoom(secret, firstFiles = []) {
     const key = `${printerId}:${entry.info.id}`
     const who = nameOf(printerId)
     asks.get(key)?.line.remove()
-    const line = el('div', 'state', `Asked ${who} to print it. Keep this page open.`)
+    const line = el('div', 'state', `Asked ${who} to print it.`)
     entry.printRow.append(line)
     const ask = {
       printerId, line, over: false,
@@ -1031,7 +1031,7 @@ async function enterRoom(secret, firstFiles = []) {
     if (on) printers.add(peerId)
     else printers.delete(peerId)
     const who = nameOf(peerId)
-    sys(on ? `${who} is sharing a printer. PDFs and pictures you send here can be printed at ${who}’s.` : `${who} stopped sharing their printer.`)
+    sys(on ? `${who} is sharing a printer.` : `${who} stopped sharing their printer.`)
     renderPrintButtons()
   })
 
@@ -1084,13 +1084,13 @@ async function enterRoom(secret, firstFiles = []) {
       if (job.over) return
       close()
       line.className = 'state'
-      line.textContent = `${who} left or took the file back, so nothing printed.`
+      line.textContent = 'Not printed.'
     }
-    job.unshare = () => finish(false, 'Their printer isn’t shared any more.', 'You stopped sharing your printer, so this wasn’t printed. They’ve been told.')
-    no.onclick = () => finish(false, '', 'You said no. They’ve been told.')
+    job.unshare = () => finish(false, 'Their printer isn’t shared any more.', 'Not printed.')
+    no.onclick = () => finish(false, '', 'Declined.')
     yes.onclick = () => {
       if (!peers.has(peerId)) return job.gone()
-      if ([...recvs.values()].some(x => x.info.id === id)) return void (line.textContent = `${who} would like this printed. It’s downloading just now; get it ready when that’s done.`)
+      if ([...recvs.values()].some(x => x.info.id === id)) return void (line.textContent = `${who} would like this printed. It’s still downloading.`)
       acts.replaceChildren()
       line.textContent = 'Fetching it…'
       r = ctl.pull(memorySink(info), async (ok, text, got) => {
@@ -1100,24 +1100,24 @@ async function enterRoom(secret, firstFiles = []) {
         URL.revokeObjectURL(got)
         if (job.over) return
         const type = sniff(new Uint8Array(await blob.slice(0, 1024).arrayBuffer()))
-        if (!type) return finish(false, 'It isn’t a PDF or a picture.', 'That isn’t a PDF or a picture, so it wasn’t printed.')
+        if (!type) return finish(false, 'It isn’t a PDF or a picture.', 'Not a PDF or a picture.')
         url = URL.createObjectURL(new Blob([blob], {type}))
         frame = sheet(url, type, info.name)
-        line.textContent = 'It’s here. Check the printer is on, then print it.'
+        line.textContent = 'Ready to print.'
         const go = el('button', 'primary', 'Print')
         const skip = el('button', null, 'Don’t print')
         acts.replaceChildren(go, skip)
-        skip.onclick = () => finish(false, '', 'Not printed. They’ve been told.')
+        skip.onclick = () => finish(false, '', 'Not printed.')
         go.onclick = () => {
           const shown = printSheet(frame, url)
-          line.textContent = shown ? 'Did it come out of the printer?' : 'It opened in a new tab. Print it from there. Did it come out?'
+          line.textContent = shown ? 'Did it come out of the printer?' : 'Opened in a new tab. Did it print?'
           const done = el('button', 'primary', 'Yes, it printed')
           const again = el('button', null, 'Print again')
           const fail = el('button', null, 'It didn’t print')
           acts.replaceChildren(done, again, fail)
-          done.onclick = () => finish(true, '', 'Printed. They’ve been told.')
+          done.onclick = () => finish(true, '', 'Printed.')
           again.onclick = go.onclick
-          fail.onclick = () => finish(false, 'The printer didn’t manage it.', 'Not printed. They’ve been told.')
+          fail.onclick = () => finish(false, 'The printer didn’t manage it.', 'Not printed.')
         }
       })
     }
@@ -1130,7 +1130,7 @@ async function enterRoom(secret, firstFiles = []) {
     quiet(A.printer.send({on: sharingPrinter}))
     $('printerBtn').textContent = sharingPrinter ? 'Stop sharing my printer' : 'Share my printer'
     $('printerBtn').classList.toggle('on', sharingPrinter)
-    sys(sharingPrinter ? 'Your printer is shared with this room. Nothing prints until you press Print.' : 'Your printer isn’t shared any more.')
+    sys(sharingPrinter ? 'Your printer is shared.' : 'Your printer isn’t shared any more.')
   }
 
   // ---------- drop, paste, attach ----------
@@ -1157,7 +1157,7 @@ async function enterRoom(secret, firstFiles = []) {
     dragging(false)
     const files = droppedFiles(e)
     if (files.length) offerFiles(files)
-    else sys('Folders can’t travel whole. Send the files one by one, or zip the folder first.')
+    else sys('Folders can’t be sent. Zip it first.')
   })
   window.addEventListener('paste', e => {
     const files = [...(e.clipboardData?.files || [])]
@@ -1230,7 +1230,7 @@ async function enterRoom(secret, firstFiles = []) {
         catch { stream = await navigator.mediaDevices.getUserMedia({audio: true}) }
       }
     } catch (e) {
-      if (e?.name !== 'NotAllowedError' || kind !== 'screen') sys(kind === 'screen' ? 'This browser can’t show your screen.' : 'Couldn’t get at your camera or microphone. Check your browser allows it.', true)
+      if (e?.name !== 'NotAllowedError' || kind !== 'screen') sys(kind === 'screen' ? 'This browser can’t show your screen.' : 'No access to your camera or microphone.', true)
       return
     }
     localStreams[kind] = stream
@@ -1292,7 +1292,7 @@ async function enterRoom(secret, firstFiles = []) {
   busy = () => !leaving && (moving() || myFiles.size > 0)
   window.addEventListener('pagehide', () => { quiet(room.leave()) })
   $('leave').onclick = async () => {
-    if (moving() && !confirm('A file is still on its way. Leave now and it stops. Leave anyway?')) return
+    if (moving() && !confirm('A file is still on its way. Leave anyway?')) return
     leaving = true
     stopStream('cam')
     stopStream('screen')

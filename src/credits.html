@@ -39,26 +39,24 @@ footer { margin-top: 56px; color: var(--muted); font-size: 15px; }
 <main>
 <a class="brand" href="./">drop<i>chat</i></a>
 <h1>Credits</h1>
-<p class="lead">Dropchat stands on other people’s work. Its ideas all come from David Völgyes. Here is where they come from, and every piece of open-source code and type that goes into the page you load.</p>
+<p class="lead">The ideas are David Völgyes’s. The code and type are open source. All of it is listed here.</p>
 
 <h2>Inspiration</h2>
-<p>All the ideas in Dropchat are David Völgyes’s: sending files straight from one browser to another, with no account and no server in the middle, and sharing a printer the same way. Dropchat is one take on them, built from his two projects below.</p>
+<p>Dropchat is one rendering of two projects by David Völgyes. It borrows their ideas and none of their code.</p>
 <div class="card inspired">
   <h3><a href="https://dvolgyes.github.io/peerjet/">PeerJet</a></h3>
   <p class="meta">by David Völgyes · BSD-3-Clause · <a href="https://github.com/dvolgyes/peerjet">github.com/dvolgyes/peerjet</a></p>
-  <p>Printer sharing through the browser, peer to peer, in the spirit of the late Google Cloud Print: open a page next to a printer, and other devices send it files to print. Dropchat’s “Share my printer” follows its lead: the person at the printer sees every request and presses Print themselves, the file’s bytes are checked before it prints, and the browser’s own viewer prints it from an off-screen frame.</p>
-  <p>Dropchat contains no PeerJet code; the ideas are PeerJet’s.</p>
+  <p>Print from any device on a printer that sits beside someone else: they open a page, see each request, and press Print. Dropchat’s printer sharing follows it closely.</p>
 </div>
 <div class="card inspired">
   <h3><a href="https://dvolgyes.github.io/pfs/">PFS (peer-file-send)</a></h3>
   <p class="meta">by David Völgyes · MIT · <a href="https://github.com/dvolgyes/pfs">github.com/dvolgyes/pfs</a></p>
-  <p>Ad hoc file sharing with no account and no server in the middle: open a file, get a QR code or a link, and when the other person opens it, the file goes straight from one device to the other over a WebRTC data channel, after they see its name and size and say yes. It has a one-line <code>npx</code> command line too, so a computer can send to a friend’s phone. The same idea is at the heart of Dropchat, and PFS, like Dropchat, is built on Trystero.</p>
-  <p>The problem both set out to solve is the one in <a href="https://xkcd.com/949/">xkcd 949, “File Transfer”</a>, by Randall Munroe: sending a file to someone is still harder than it should be.</p>
-  <p>Dropchat contains no PFS code.</p>
+  <p>A file passes directly from one device to another, with no account and no server between them, once the recipient has seen its name and size and agreed. This is the heart of Dropchat. Both are built on Trystero.</p>
+  <p>Both answer <a href="https://xkcd.com/949/">xkcd 949, “File Transfer”</a>, by Randall Munroe: sending a file remains harder than it ought to be.</p>
 </div>
 
 <h2>Code in this page</h2>
-<p>Bundled into Dropchat when it is built. Each one’s licence is below it.</p>
+<p>Bundled at build time. Each licence follows its entry.</p>
 <!--__LIBS__-->
 
 <h2>Type</h2>
@@ -66,8 +64,8 @@ footer { margin-top: 56px; color: var(--muted); font-size: 15px; }
 
 <h2>Behind the scenes</h2>
 <div class="card">
-  <p>Public <a href="https://nostr.com/">Nostr</a> relays introduce the browsers to each other; after that, everything goes straight between them over WebRTC. The relays are run by volunteers, and never see your messages or files.</p>
-  <p><a href="https://esbuild.github.io/">esbuild</a> builds the page, and <a href="https://playwright.dev/">Playwright</a> tests it. Neither ships in it.</p>
+  <p>Public <a href="https://nostr.com/">Nostr</a> relays, run by volunteers, introduce the browsers; thereafter everything passes directly between them over WebRTC. The relays never see a message or a file.</p>
+  <p>Built with <a href="https://esbuild.github.io/">esbuild</a> and tested with <a href="https://playwright.dev/">Playwright</a>; neither is shipped.</p>
 </div>
 
 <footer><a href="./">Back to Dropchat</a></footer>
