@@ -39,24 +39,22 @@ footer { margin-top: 56px; color: var(--muted); font-size: 15px; }
 <main>
 <a class="brand" href="./">drop<i>chat</i></a>
 <h1>Credits</h1>
-<p class="lead">The ideas are David Völgyes’s. The code and type are open source. All of it is listed here.</p>
+<p class="lead">Ideas by David Völgyes. Built on open source.</p>
 
 <h2>Inspiration</h2>
-<p>Dropchat is one rendering of two projects by David Völgyes. It borrows their ideas and none of their code.</p>
 <div class="card inspired">
   <h3><a href="https://dvolgyes.github.io/peerjet/">PeerJet</a></h3>
   <p class="meta">by David Völgyes · BSD-3-Clause · <a href="https://github.com/dvolgyes/peerjet">github.com/dvolgyes/peerjet</a></p>
-  <p>Print from any device on a printer that sits beside someone else: they open a page, see each request, and press Print. Dropchat’s printer sharing follows it closely.</p>
+  <p>Print from any device on a printer beside someone else, who sees each request and presses Print.</p>
 </div>
 <div class="card inspired">
   <h3><a href="https://dvolgyes.github.io/pfs/">PFS (peer-file-send)</a></h3>
   <p class="meta">by David Völgyes · MIT · <a href="https://github.com/dvolgyes/pfs">github.com/dvolgyes/pfs</a></p>
-  <p>A file passes directly from one device to another, with no account and no server between them, once the recipient has seen its name and size and agreed. This is the heart of Dropchat. Both are built on Trystero.</p>
-  <p>Both answer <a href="https://xkcd.com/949/">xkcd 949, “File Transfer”</a>, by Randall Munroe: sending a file remains harder than it ought to be.</p>
+  <p>A file passes directly from one device to another, with no account and no server between, once the recipient agrees.</p>
+  <p>After <a href="https://xkcd.com/949/">xkcd 949, “File Transfer”</a>, by Randall Munroe.</p>
 </div>
 
 <h2>Code in this page</h2>
-<p>Bundled at build time. Each licence follows its entry.</p>
 <!--__LIBS__-->
 
 <h2>Type</h2>
@@ -64,8 +62,8 @@ footer { margin-top: 56px; color: var(--muted); font-size: 15px; }
 
 <h2>Behind the scenes</h2>
 <div class="card">
-  <p>Public <a href="https://nostr.com/">Nostr</a> relays, run by volunteers, introduce the browsers; thereafter everything passes directly between them over WebRTC. The relays never see a message or a file.</p>
-  <p>Built with <a href="https://esbuild.github.io/">esbuild</a> and tested with <a href="https://playwright.dev/">Playwright</a>; neither is shipped.</p>
+  <p>Public <a href="https://nostr.com/">Nostr</a> relays, run by volunteers, introduce the browsers. They never see a message or a file.</p>
+  <p>Built with <a href="https://esbuild.github.io/">esbuild</a>. Tested with <a href="https://playwright.dev/">Playwright</a>.</p>
 </div>
 
 <footer><a href="./">Back to Dropchat</a></footer>
