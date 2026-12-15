@@ -497,6 +497,7 @@ async function enterRoom(secret, firstFiles = []) {
       renderPrintButtons(entry)
       remove.onclick = () => {
         myFiles.delete(info.id)
+        for (const ac of sends.values()) if (ac.file === info.id) { ac.taken = true; ac.abort() }
         remove.remove()
         for (const ask of entry.asks || []) ask.settle(false, 'Taken back, so it won’t print.')
         entry.printRow.remove()
@@ -514,6 +515,8 @@ async function enterRoom(secret, firstFiles = []) {
     if (!t) return
     if (!f) return void quiet(A.fin.send({t, ok: false, why: 'The sender took this file back.'}, {target: peerId}))
     const ac = new AbortController()
+    ac.file = f.info.id
+    ac.peer = peerId
     sends.set(t, ac)
     const who = nameOf(peerId)
     const pr = progressRow(`Sending to ${who}…`)
@@ -546,18 +549,23 @@ async function enterRoom(secret, firstFiles = []) {
     } catch (e) {
       pr.bar.remove()
       const why =
+        ac.taken ? 'You took it back.' :
         e?.kind === 'aborted' ? `${who} cancelled.` :
         e?.kind === 'disconnected' ? `${who} left before it finished.` :
         e?.name === 'NotReadableError' || e?.name === 'NotFoundError' ? 'That file has moved or changed on your computer. Add it again.' :
         `Couldn’t get it to ${who}.`
       pr.lab.textContent = why
       w.done(false, why)
-      if (e?.kind !== 'aborted' && e?.kind !== 'disconnected') quiet(A.fin.send({t, ok: false, why: 'The sender’s computer couldn’t read the file.'}, {target: peerId}))
+      if (ac.taken) quiet(A.fin.send({t, ok: false, why: 'The sender took this file back.'}, {target: peerId}))
+      else if (e?.kind !== 'aborted' && e?.kind !== 'disconnected') quiet(A.fin.send({t, ok: false, why: 'The sender’s computer couldn’t read the file.'}, {target: peerId}))
     } finally {
       sends.delete(t)
     }
   })
-  A.stop.onMessage(data => sends.get(String(data?.t))?.abort())
+  A.stop.onMessage((data, {peerId}) => {
+    const ac = sends.get(String(data?.t))
+    if (ac?.peer === peerId) ac.abort()
+  })
 
   // ---------- files: receiving ----------
 
@@ -630,10 +638,7 @@ async function enterRoom(secret, firstFiles = []) {
 
     cancel.onclick = () => {
       const r = [...recvs.values()].find(r => r.info.id === info.id)
-      if (r) {
-        quiet(A.stop.send({t: r.t}, {target: peerId}))
-        failRecv(r, 'Cancelled.')
-      }
+      if (r) failRecv(r, 'Cancelled.')
     }
     save.onclick = async () => {
       let sink
@@ -702,8 +707,10 @@ async function enterRoom(secret, firstFiles = []) {
     jobs.get(`${peerId}:${data?.id}`)?.gone()
   })
 
-  function failRecv(r, text) {
+  function failRecv(r, text, told) {
     if (r.over) return
+    // The sender may still be sending: tell it to stop, unless it ended the transfer itself or has left.
+    if (!told && peers.has(r.peerId)) quiet(A.stop.send({t: r.t}, {target: r.peerId}))
     r.sink.abort()
     r.end(false, text)
   }
@@ -745,7 +752,7 @@ async function enterRoom(secret, firstFiles = []) {
   A.fin.onMessage((data, {peerId}) => {
     const r = recvs.get(String(data?.t))
     if (!r || r.peerId !== peerId) return
-    if (!data.ok) return failRecv(r, String(data.why || 'The sender stopped it.').slice(0, 200))
+    if (!data.ok) return failRecv(r, String(data.why || 'The sender stopped it.').slice(0, 200), true)
     r.chain.then(() => {
       if (r.got === r.info.size) finishRecv(r)
       else failRecv(r, 'Only part of it arrived.')
@@ -887,10 +894,7 @@ async function enterRoom(secret, firstFiles = []) {
       acts.replaceChildren()
       frame?.remove()
       if (url) URL.revokeObjectURL(url)
-      if (r && !r.over) {
-        quiet(A.stop.send({t: r.t}, {target: peerId}))
-        failRecv(r, 'Stopped.')
-      }
+      if (r && !r.over) failRecv(r, 'Stopped.')
     }
     const finish = (ok, why, text) => {
       if (job.over) return
@@ -909,6 +913,7 @@ async function enterRoom(secret, firstFiles = []) {
     no.onclick = () => finish(false, '', 'You said no. They’ve been told.')
     yes.onclick = () => {
       if (!peers.has(peerId)) return job.gone()
+      if ([...recvs.values()].some(x => x.info.id === id)) return void (line.textContent = `${who} would like this printed. It’s downloading just now; get it ready when that’s done.`)
       acts.replaceChildren()
       line.textContent = 'Fetching it…'
       r = ctl.pull(memorySink(info), async (ok, text, got) => {

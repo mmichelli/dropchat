@@ -6,21 +6,28 @@ cd "$(dirname "$0")"
 jar=${TLA2TOOLS:-$HOME/.local/share/tlaplus/tla2tools.jar}
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
-cp Printing.tla "$work"/
+cp Printing.tla Chat.tla Transfer.tla "$work"/
 runs=(
-	"Printing -"
-	"Bug_eager Agreement"
-	"Bug_ghost JobHasFile"
-	"Bug_linger OnlyWhileShared"
-	"Bug_dead Available"
+	"Printing Printing -"
+	"Bug_eager Printing Agreement"
+	"Bug_ghost Printing JobHasFile"
+	"Bug_linger Printing OnlyWhileShared"
+	"Bug_dead Printing Available"
+	"Chat Chat -"
+	"Chat_nohello Chat NameRight"
+	"Chat_replay Chat InOrder"
+	"Transfer Transfer -"
+	"Transfer_mix Transfer NoOdd"
+	"Transfer_keep Transfer TakenBack"
+	"Transfer_silent Transfer Settles"
 )
 status=0
 for run in "${runs[@]}"; do
-	read -r cfg want <<<"$run"
+	read -r cfg module want <<<"$run"
 	[[ $want == - ]] && want=""
 	log=$work/$cfg.log
 	if java -XX:+UseParallelGC -cp "$jar" tlc2.TLC -workers auto -deadlock \
-		-metadir "$work/meta-$cfg" -config "$PWD/$cfg.cfg" "$work/Printing.tla" >"$log" 2>&1; then
+		-metadir "$work/meta-$cfg" -config "$PWD/$cfg.cfg" "$work/$module.tla" >"$log" 2>&1; then
 		got=""
 	else
 		got=$(grep -oE "(Invariant|Action property|Temporal property) [A-Za-z]+ (is|was) violated|Temporal properties were violated" "$log" | head -1 |
