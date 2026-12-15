@@ -98,8 +98,12 @@ await a.locator('.file', {hasText: 'dot.png'}).getByRole('button', {name: 'Remov
 await bCard.getByText('took the file back, so nothing printed').waitFor({timeout: 10000})
 console.log('take back ok')
 
-// Stop sharing: the buttons go.
+// Stop sharing: an open request is declined, and the buttons go.
+await a.locator('.file', {hasText: 'page.pdf'}).getByRole('button', {name: 'Print at Bob’s'}).click()
+await bPdf.getByText('Alice would like this printed').waitFor({timeout: 10000})
 await b.click('#printerBtn')
+await a.locator('.file', {hasText: 'page.pdf'}).getByText('Bob didn’t print it. Their printer isn’t shared any more.').waitFor({timeout: 10000})
+await bPdf.getByText('You stopped sharing your printer').waitFor()
 await a.locator('.sys', {hasText: 'Bob stopped sharing their printer'}).waitFor({timeout: 10000})
 if (await a.locator('.file button', {hasText: /^Print at/}).count()) fail('print buttons stay after sharing stopped')
 console.log('stop sharing ok')

@@ -593,7 +593,10 @@ async function enterRoom(secret, firstFiles = []) {
   }
 
   A.offer.onMessage((info, {peerId}) => {
-    if (!info || typeof info.id !== 'string' || offerCards.has(info.id)) return
+    if (!info || typeof info.id !== 'string') return
+    const known = offerCards.get(info.id)
+    // Their connection dropped and came back: the same file is offered again, so its card works again.
+    if (known) return void (known.peerId === peerId && known.away && known.back())
     info = {id: info.id, name: String(info.name || 'file').replace(/[\/\\\0]/g, '_').slice(0, 255), size: Math.max(0, Number(info.size) || 0), type: String(info.type || '').slice(0, 100)}
     const {card, acts} = fileCard(bubble(nameOf(peerId), false, Date.now(), peerId), info)
     const state = el('span', 'state')
@@ -615,6 +618,11 @@ async function enterRoom(secret, firstFiles = []) {
         save.disabled = true
         state.className = 'state'
         if (!ctl.done) state.textContent = 'Gone. The sender left or took it back.'
+      },
+      back() {
+        ctl.away = false
+        save.disabled = false
+        if (!ctl.done) state.textContent = ''
       }
     }
     offerCards.set(info.id, ctl)
@@ -879,6 +887,10 @@ async function enterRoom(secret, firstFiles = []) {
       acts.replaceChildren()
       frame?.remove()
       if (url) URL.revokeObjectURL(url)
+      if (r && !r.over) {
+        quiet(A.stop.send({t: r.t}, {target: peerId}))
+        failRecv(r, 'Stopped.')
+      }
     }
     const finish = (ok, why, text) => {
       if (job.over) return
@@ -890,10 +902,10 @@ async function enterRoom(secret, firstFiles = []) {
     job.gone = () => {
       if (job.over) return
       close()
-      if (r && !r.over) failRecv(r, 'Gone.')
       line.className = 'state'
       line.textContent = `${who} left or took the file back, so nothing printed.`
     }
+    job.unshare = () => finish(false, 'Their printer isn’t shared any more.', 'You stopped sharing your printer, so this wasn’t printed. They’ve been told.')
     no.onclick = () => finish(false, '', 'You said no. They’ve been told.')
     yes.onclick = () => {
       if (!peers.has(peerId)) return job.gone()
@@ -932,6 +944,7 @@ async function enterRoom(secret, firstFiles = []) {
 
   $('printerBtn').onclick = () => {
     sharingPrinter = !sharingPrinter
+    if (!sharingPrinter) for (const job of [...jobs.values()]) job.unshare()
     quiet(A.printer.send({on: sharingPrinter}))
     $('printerBtn').textContent = sharingPrinter ? 'Stop sharing my printer' : 'Share my printer'
     $('printerBtn').classList.toggle('on', sharingPrinter)

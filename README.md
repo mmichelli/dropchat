@@ -24,3 +24,12 @@ pictures (PNG, JPEG, GIF, WebP, up to 200 MB) they send. The person with the pri
 it into memory (not Downloads), checks from its bytes that it really is a PDF or picture, and presses Print: the browser's
 own print dialog does the rest. They then say whether it came out, and the sender sees the answer. Nothing prints without
 those clicks.
+
+## Specification
+
+`tla/Printing.tla` is a TLA+ specification of the printing protocol: the messages, every button of the person at the
+printer, and a connection that drops and comes back. `tla/check.sh` runs the TLC model checker on it (needs Java and
+`tla2tools.jar` from <https://github.com/tlaplus/tlaplus/releases>; set `TLA2TOOLS` to its path). It checks that the
+sender is told "printed" only after the person at the printer confirmed it, that a request never outlives its file or
+the sharing of the printer, that every request gets an answer, and that an offered file is reachable again after a
+reconnect. Four `Bug_*.cfg` mutants each remove one rule and must fail.
