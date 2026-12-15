@@ -183,6 +183,8 @@ aside h2 { font: 500 11.5px/1 var(--mono); letter-spacing: .08em; text-transform
 .invite { display: flex; flex-direction: column; gap: 10px; }
 .invite .row { display: flex; gap: 8px; }
 .invite .row button { flex: 1; padding: 12px; }
+#code { display: flex; flex-direction: column; gap: 4px; }
+#code b { font: 600 26px var(--mono); letter-spacing: 0.06em; }
 #qr { background: #fff; padding: 12px; border-radius: 14px; align-self: flex-start; line-height: 0; border: 1px solid var(--line); }
 #qr svg { width: 132px; height: 132px; display: block; }
 #people { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
@@ -350,7 +352,7 @@ aside button:not(.primary):hover { background: var(--ink); }
       <h1><span>Send big files.</span><span class="l2">Have a natter.</span><span>Leave no trace.</span></h1>
       <div class="starts"><button class="primary start" id="start">Start a room <span class="arr">→</span></button></div>
       <form class="row" id="joinForm">
-        <input type="text" id="joinInput" placeholder="Paste a room link" aria-label="Room link" autocomplete="off">
+        <input type="text" id="joinInput" placeholder="Room link or code" aria-label="Room link or code" autocomplete="off">
         <button type="submit">Go in</button>
       </form>
     </div>
@@ -401,6 +403,8 @@ aside button:not(.primary):hover { background: var(--ink); }
         <h2>Bring someone in</h2>
         <input type="text" id="link" readonly aria-label="Room link">
         <div class="row"><button id="copy" class="primary">Copy link</button><button id="share" hidden>Share</button></div>
+        <button id="codeBtn">Get a code</button>
+        <div id="code" hidden><b id="codeText"></b><span class="note">Once, within five minutes.</span></div>
         <div id="qr" role="img" aria-label="QR code for the room link"></div>
       </div>
       <div>

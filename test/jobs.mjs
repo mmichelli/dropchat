@@ -34,6 +34,9 @@ const mk = async (opts = {}) => {
     window.RTCPeerConnection = function (...a) { const pc = new RealPC(...a); window.__pcs.push(pc); return pc }
     window.RTCPeerConnection.prototype = RealPC.prototype
     navigator.share = async data => { window.__shared = data }
+    window.__pings = 0
+    const osc = AudioContext.prototype.createOscillator
+    AudioContext.prototype.createOscillator = function () { window.__pings++; return osc.call(this) }
     // Save dialogs that need no person, on a disk that takes 150 ms for every write.
     window.__saved = {}
     window.__dialogs = 0
@@ -103,7 +106,7 @@ await bLong.getByRole('button', {name: 'Download'}).click()
 await bLong.getByText(/^(2|3|4)\d%/).waitFor({timeout: 30000})
 await a.evaluate(() => window.__pcs.forEach(pc => pc.close()))
 await b.locator('.sys', {hasText: 'has left.'}).waitFor({timeout: 15000})
-if (!/is kept/.test(await bLong.locator('.state').first().textContent())) fail('resume: nothing kept after the drop: ' + await bLong.locator('.state').first().textContent())
+await bLong.getByText(/is kept/).waitFor({timeout: 5000}).catch(async () => fail('resume: nothing kept after the drop: ' + await bLong.locator('.state').first().textContent()))
 await bLong.getByText('Saved.').waitFor({timeout: 90000})
 const after = await b.evaluate(() => [window.__saved['long.bin'], window.__dialogs])
 if (after[0] !== sha(files['long.bin'])) fail('resume: saved bytes differ')
@@ -118,6 +121,59 @@ if (await c.locator('.hero button').isVisible()) fail('empty room: offers to cop
 await c.locator('.hero h2', {hasText: 'Nobody’s here.'}).waitFor({timeout: 20000})
 await c.locator('.hero button', {hasText: 'Copy the link'}).waitFor()
 console.log('empty room ok')
+
+// 6. Something arrives while the tab is in the background: a sound. In front: none.
+await a.fill('#text', 'seen at once'); await a.press('#text', 'Enter')
+await b.locator('.msg:not(.me)', {hasText: 'seen at once'}).waitFor({timeout: 10000})
+if (await b.evaluate(() => window.__pings) !== 0) fail('sound: played with the tab in front')
+await b.evaluate(() => Object.defineProperty(document, 'hidden', {get: () => true, configurable: true}))
+await a.fill('#text', 'while you were away'); await a.press('#text', 'Enter')
+await b.locator('.msg:not(.me)', {hasText: 'while you were away'}).waitFor({timeout: 10000})
+if (await b.evaluate(() => window.__pings) !== 1) fail('sound: none for a message in a background tab')
+await b.evaluate(() => { delete document.hidden })
+console.log('sound in the background ok')
+
+// 7. A code instead of the link, for one's own other device. It works once.
+const d = await mk()
+await d.goto(base)
+await d.fill('#joinInput', 'hello'); await d.click('#joinForm button')
+if (await d.evaluate(() => document.getElementById('joinInput').validationMessage) !== 'Not a room link or code.') fail('code: nonsense accepted')
+await a.click('#togglePanel')
+await a.click('#codeBtn')
+await a.locator('#code').waitFor({timeout: 10000})
+const code = await a.locator('#codeText').textContent()
+if (!/^[a-z2-9]{4}-[a-z2-9]{4}$/.test(code)) fail('code: odd code ' + code)
+await a.click('#togglePanel')
+await d.fill('#joinInput', code.toUpperCase()); await d.click('#joinForm button')
+await d.waitForFunction(l => location.href === l, link, {timeout: 30000})
+await a.locator('.sys.arrive').nth(1).waitFor({timeout: 30000})
+await a.locator('#code').waitFor({state: 'hidden', timeout: 10000})
+const e = await mk()
+await e.goto(base)
+await e.fill('#joinInput', code); await e.click('#joinForm button')
+await e.waitForFunction(() => document.getElementById('joinInput').validationMessage === 'No room with that code.', null, {timeout: 30000})
+if (e.url().includes('#')) fail('code: worked a second time')
+await e.close()
+console.log('code for another device ok')
+
+// 8. A reload keeps the chat and the name. Files on offer cannot be kept: it says which.
+await b.fill('#name', 'Bea'); await sleep(700)
+await b.reload()
+await b.locator('.msg:not(.me)', {hasText: 'written before you came'}).waitFor({timeout: 10000})
+if (await b.inputValue('#name') !== 'Bea') fail('reload: the name is gone')
+a.once('dialog', dl => dl.accept())
+await a.reload()
+await a.locator('.msg.me', {hasText: 'while you were away'}).waitFor({timeout: 10000})
+await a.locator('.sys', {hasText: 'No longer on offer: one.bin, two.bin, three.bin, long.bin.'}).waitFor({timeout: 5000})
+await b.locator('.sys.arrive').last().waitFor({timeout: 30000})
+b.once('dialog', dl => dl.accept())
+await b.click('#leave')
+await b.locator('#landing').waitFor({state: 'visible', timeout: 10000})
+await b.goto('about:blank'); await b.goto(link)
+await b.locator('#room').waitFor({state: 'visible'})
+await sleep(500)
+if (await b.locator('.msg', {hasText: 'written before you came'}).count()) fail('reload: the chat outlived leaving')
+console.log('reload ok')
 
 console.log('ALL OK')
 await browser.close(); srv.close(); relay.close?.()

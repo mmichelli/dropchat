@@ -27,6 +27,25 @@ const parseSecret = s => {
   return /^[A-Za-z0-9_-]{8,128}$/.test(s) ? s : ''
 }
 
+// A short code stands in for the link between two devices of one's own. It is short enough to
+// guess, so the meeting place is derived slowly: trying them all takes far longer than a code lives.
+const newCode = () => Array.from(crypto.getRandomValues(new Uint8Array(8)), b => ALPHABET[b % ALPHABET.length]).join('')
+const parseCode = s => {
+  s = (s || '').toLowerCase().replace(/[\s-]/g, '')
+  return s.length === 8 && [...s].every(c => ALPHABET.includes(c)) ? s : ''
+}
+const relayCfg = () => {
+  const urls = new URLSearchParams(location.search).getAll('relay')
+  return urls.length ? {relayConfig: {urls}} : {}
+}
+const codeRoom = async code => {
+  const enc = new TextEncoder()
+  const key = await crypto.subtle.importKey('raw', enc.encode(code), 'PBKDF2', false, ['deriveBits'])
+  const bits = await crypto.subtle.deriveBits({name: 'PBKDF2', hash: 'SHA-256', salt: enc.encode('dropchat-code'), iterations: 200000}, key, 320)
+  const hex = Array.from(new Uint8Array(bits), b => b.toString(16).padStart(2, '0')).join('')
+  return joinRoom({appId: APP_ID, password: hex.slice(40), identity: 'none', ...relayCfg()}, hex.slice(0, 40))
+}
+
 const sha256hex = async s => {
   const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s))
   return Array.from(new Uint8Array(d), b => b.toString(16).padStart(2, '0')).join('')
@@ -87,11 +106,24 @@ function showLanding() {
   $('landing').hidden = false
   const make = () => { const s = newSecret(); try { sessionStorage.setItem('dropchat:made', s) } catch {} return s }
   $('start').onclick = () => { location.hash = make() }
-  $('joinForm').onsubmit = e => {
+  const wrong = text => { $('joinInput').setCustomValidity(text); $('joinInput').reportValidity() }
+  $('joinForm').onsubmit = async e => {
     e.preventDefault()
-    const s = parseSecret($('joinInput').value)
-    if (s) location.hash = s
-    else $('joinInput').setCustomValidity('That doesn’t look like a room link.'), $('joinInput').reportValidity()
+    const code = parseCode($('joinInput').value)
+    const s = code ? '' : parseSecret($('joinInput').value)
+    if (s) return void (location.hash = s)
+    if (!code) return wrong('Not a room link or code.')
+    const go = $('joinForm').querySelector('button')
+    go.disabled = true
+    let r
+    try { r = await codeRoom(code) } catch { go.disabled = false; return wrong('Can’t get online.') }
+    const late = setTimeout(() => { r.leave().catch(() => {}); go.disabled = false; wrong('No room with that code.') }, 20000)
+    r.makeAction('key').onMessage(got => {
+      got = parseSecret(String(got))
+      if (!got) return
+      clearTimeout(late)
+      location.hash = got
+    })
   }
   $('joinInput').oninput = () => $('joinInput').setCustomValidity('')
   const landing = $('landing')
@@ -139,6 +171,13 @@ async function enterRoom(secret, firstFiles = []) {
   // Whoever pressed "Start a room" in this tab made it; anyone else came in by a link.
   let made = false
   try { made = sessionStorage.getItem('dropchat:made') === secret } catch {}
+  // The chat and the name live in this tab's storage, so a reload keeps them. Leaving clears them.
+  const KEY = 'dropchat:room:' + secret
+  let saved = {}
+  try { saved = JSON.parse(sessionStorage.getItem(KEY)) || {} } catch {}
+  const kept = Array.isArray(saved.log) ? saved.log.slice(-300) : []
+  let keep = () => {}
+  const remember = (w, m, t, x, p) => { kept.push({w, m, t, x, p}); if (kept.length > 300) kept.shift(); keep() }
   let looking = !made // a joiner expects someone to be here; give the connection a moment before saying otherwise
   const share = navigator.share && matchMedia('(pointer: coarse)').matches
     ? () => navigator.share({title: 'Dropchat', url: link}).catch(() => {})
@@ -170,7 +209,6 @@ async function enterRoom(secret, firstFiles = []) {
   let busy = () => false
   window.addEventListener('beforeunload', e => { if (busy()) { e.preventDefault(); e.returnValue = ''; e.stopImmediatePropagation() } })
 
-  const relayParam = new URLSearchParams(location.search).getAll('relay')
   const roomId = (await sha256hex('dropchat-room:' + secret)).slice(0, 40)
   let room
   try {
@@ -179,7 +217,7 @@ async function enterRoom(secret, firstFiles = []) {
         appId: APP_ID,
         password: secret,
         identity: 'none',
-        ...(relayParam.length ? {relayConfig: {urls: relayParam}} : {})
+        ...relayCfg()
       },
       roomId
     )
@@ -207,7 +245,7 @@ async function enterRoom(secret, firstFiles = []) {
   }
 
   const peers = new Map() // peerId -> {name, ms}
-  let myName = `Guest ${10 + Math.floor(Math.random() * 90)}`
+  let myName = (typeof saved.name === 'string' && saved.name.slice(0, 32)) || `Guest ${10 + Math.floor(Math.random() * 90)}`
   let myId = 'me'
   $('name').value = myName
   const nameOf = id => peers.get(id)?.name || 'Someone'
@@ -227,6 +265,9 @@ async function enterRoom(secret, firstFiles = []) {
   const held = [] // messages written while nobody was here
   const myFiles = new Map() // id -> {file, info, card}
   const typers = new Map()
+  keep = () => {
+    try { sessionStorage.setItem(KEY, JSON.stringify({name: myName, log: kept, files: [...myFiles.values()].map(f => f.info.name)})) } catch {}
+  }
 
   function setStatus(kind, text) {
     $('status').className = kind
@@ -282,7 +323,7 @@ async function enterRoom(secret, firstFiles = []) {
     hero.insertBefore(heroWhy, heroBtn)
     refreshStatus()
   }, 15000)
-  append(hero)
+  if (!kept.length) append(hero)
 
   room.onPeerJoin(({peerId}) => {
     peers.set(peerId, {name: 'Someone', announced: false})
@@ -385,6 +426,9 @@ async function enterRoom(secret, firstFiles = []) {
     if (text.length <= 16 && EMOJI_ONLY.test(text)) b.classList.add('big')
     linkify(b, text)
   }
+  for (const k of kept) say(bubble(String(k.w), !!k.m, k.t, k.p), String(k.x))
+  if (Array.isArray(saved.files) && saved.files.length) sys(`No longer on offer: ${saved.files.join(', ')}.`)
+  keep()
 
   // Hand a message to the people still waiting for it. One at a time, in order, so a short
   // message can never pass a long one on the way.
@@ -422,6 +466,7 @@ async function enterRoom(secret, firstFiles = []) {
       seenMsgs.get(peerId).add(data.id)
     }
     say(bubble(nameOf(peerId), false, Date.now(), peerId), data.text.slice(0, 20000))
+    remember(nameOf(peerId), false, Date.now(), data.text.slice(0, 20000), peerId)
     typers.delete(peerId)
     renderTyping()
     if (document.hidden) flashTitle()
@@ -434,6 +479,7 @@ async function enterRoom(secret, firstFiles = []) {
     $('text').value = ''
     const b = bubble('', true, Date.now())
     say(b, text)
+    remember('', true, Date.now(), text)
     log.scrollTop = log.scrollHeight
     const m = {id: ++msgCount, text, bubble: b, waiting: new Set(peers.keys()), missed: new Map(), note: null}
     if (!peers.size) {
@@ -466,8 +512,27 @@ async function enterRoom(secret, firstFiles = []) {
   }
 
   const baseTitle = document.title
+  // A soft note for what arrives while the tab is in the background. Browsers allow sound only
+  // after a touch or a key, so the first of either gets it ready.
+  let audio
+  const wake = () => { try { audio ||= new AudioContext(); audio.resume() } catch {} }
+  window.addEventListener('pointerdown', wake)
+  window.addEventListener('keydown', wake)
   function flashTitle() {
     document.title = '• New in Dropchat'
+    if (!audio) return
+    try {
+      const t = audio.currentTime
+      const o = audio.createOscillator()
+      const g = audio.createGain()
+      o.frequency.value = 660
+      g.gain.setValueAtTime(0.0001, t)
+      g.gain.exponentialRampToValueAtTime(0.08, t + 0.02)
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.3)
+      o.connect(g).connect(audio.destination)
+      o.start(t)
+      o.stop(t + 0.32)
+    } catch {}
   }
   document.addEventListener('visibilitychange', () => { if (!document.hidden) document.title = baseTitle })
 
@@ -476,6 +541,7 @@ async function enterRoom(secret, firstFiles = []) {
     clearTimeout(nameTimer)
     nameTimer = setTimeout(() => {
       myName = $('name').value.trim().slice(0, 32) || myName
+      keep()
       renderPeople()
       quiet(A.hello.send({name: myName}))
     }, 500)
@@ -591,9 +657,11 @@ async function enterRoom(secret, firstFiles = []) {
       const entry = {file, info, card, state, idle: true, printRow: el('div', 'printrow')}
       card.append(entry.printRow)
       myFiles.set(info.id, entry)
+      keep()
       renderPrintButtons(entry)
       remove.onclick = () => {
         myFiles.delete(info.id)
+        keep()
         for (const ac of sends.values()) if (ac.file === info.id) { ac.taken = true; ac.abort() }
         remove.remove()
         for (const ask of entry.asks || []) ask.settle(false, 'Taken back.')
@@ -1274,6 +1342,34 @@ async function enterRoom(secret, firstFiles = []) {
   }
   $('link').onfocus = () => $('link').select()
   if (share) { $('share').hidden = false; $('share').onclick = share }
+  // A code for one's own other device: good once, for five minutes.
+  let endCode = null
+  $('codeBtn').onclick = async () => {
+    if (endCode) return
+    endCode = () => {}
+    const code = newCode()
+    let r
+    try { r = await codeRoom(code) } catch { endCode = null; return }
+    const key = r.makeAction('key')
+    let used = false
+    const timer = setTimeout(() => endCode(), 5 * 60000)
+    endCode = () => {
+      clearTimeout(timer)
+      used = true // an arrival reported after the end gets nothing
+      quiet(r.leave())
+      endCode = null
+      $('code').hidden = true
+      $('codeBtn').hidden = false
+    }
+    r.onPeerJoin(({peerId}) => {
+      if (used) return
+      used = true
+      quiet(key.send(secret, {target: peerId})).then(() => setTimeout(() => endCode?.(), 3000))
+    })
+    $('codeText').textContent = code.slice(0, 4) + '-' + code.slice(4)
+    $('code').hidden = false
+    $('codeBtn').hidden = true
+  }
   function panelState() {
     const open = getComputedStyle($('panel')).display !== 'none'
     $('togglePanel').setAttribute('aria-expanded', String(open))
@@ -1294,6 +1390,9 @@ async function enterRoom(secret, firstFiles = []) {
   $('leave').onclick = async () => {
     if (moving() && !confirm('A file is still on its way. Leave anyway?')) return
     leaving = true
+    endCode?.()
+    try { sessionStorage.removeItem(KEY) } catch {}
+    keep = () => {}
     stopStream('cam')
     stopStream('screen')
     for (const r of [...recvs.values()]) failRecv(r, 'Cancelled.')

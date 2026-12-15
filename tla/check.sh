@@ -6,7 +6,7 @@ cd "$(dirname "$0")"
 jar=${TLA2TOOLS:-$HOME/.local/share/tlaplus/tla2tools.jar}
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
-cp Printing.tla Chat.tla Transfer.tla Media.tla "$work"/
+cp Printing.tla Chat.tla Transfer.tla Media.tla Pairing.tla "$work"/
 runs=(
 	"Printing Printing -"
 	"Printing_printers Printing -"
@@ -38,6 +38,10 @@ runs=(
 	"Media_untagged Media NoGhost"
 	"Media_stays Media Goes"
 	"Media_norejoin Media Shows"
+	"Pairing Pairing -"
+	"Pairing_one Pairing -"
+	"Pairing_reuse Pairing Once"
+	"Pairing_late Pairing NotAfter"
 )
 status=0
 for run in "${runs[@]}"; do

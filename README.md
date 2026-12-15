@@ -10,8 +10,8 @@ No server of its own: public Nostr relays only introduce the browsers to each ot
 - `node test/print.mjs` runs the printing flow in two browsers.
 - `node test/transfer.mjs` runs the order-sensitive cases with a slow disk: a small last piece, a file taken back mid-transfer, staying on the page, and a long chat message.
 - `node test/room.mjs` runs three browsers in one room: a message to two readers, two downloads of one file at once, two printers, a full disk, a call started and stopped at once, a connection that drops as a message is sent, and the typing notice.
-- `node test/jobs.mjs` runs the points where a first-time user used to get stuck: alone on a phone, coming in by a link, several files at once, a connection that drops mid-file, and a link to an empty room.
-- `npm test` builds and runs those five.
+- `node test/jobs.mjs` runs the points where a first-time user used to get stuck: alone on a phone, coming in by a link, several files at once, a connection that drops mid-file, a link to an empty room, a sound for what arrives in a background tab, a code in place of the link, and a reload.
+- `npm test` builds and runs those five. GitHub runs it, and the specification, on every push to `printer`.
 - Append `?relay=wss://your-relay.example` to use your own Nostr relay instead of the public ones.
 
 Limits: no TURN relay, so two people behind strict networks may fail to connect. Firefox and Safari hold a
@@ -31,7 +31,7 @@ those clicks.
 
 ## Specification
 
-`tla/` holds TLA+ specifications of the four protocols, checked with the TLC model checker:
+`tla/` holds TLA+ specifications of the protocols, checked with the TLC model checker:
 
 - `Chat.tla`: messages, receipts, names and the typing notice, for one writer and any number of readers. Messages show
   in the order written, each once; one written while nobody is there goes to the first person who joins; a message reaches every reader it was written for unless that reader has gone for
@@ -46,12 +46,13 @@ those clicks.
 - `Media.tla`: calls and screen sharing, for one person sending and any number watching. A picture that has stopped is
   never shown, also when its stream arrives after the message that says it stopped; when the sender stops the picture
   goes; while it keeps sending everyone gets to see it, also someone who dropped out and came back.
+- `Pairing.tla`: the short code that stands in for the link. It is handed out once, and never after it has ended.
 
-All four model the connection as Trystero 0.27 really behaves (read from its source): a connection can die and come
+The first four model the connection as Trystero 0.27 really behaves (read from its source): a connection can die and come
 back, each side notices by itself, what was on its way is lost and the sender is not told, a small message can overtake
 a large one, a small last piece can still wait for the disk when "that was all" arrives, and a stream travels apart
 from the messages about it. Each rule of the code has a mutant configuration that takes it out and must fail.
-`tla/check.sh` runs all 30 configurations in about five minutes (needs Java and `tla2tools.jar` from
+`tla/check.sh` runs all 34 configurations in about five minutes (needs Java and `tla2tools.jar` from
 <https://github.com/tlaplus/tlaplus/releases>; set `TLA2TOOLS` to its path).
 
 The checks are for small rooms: the full properties with one other person, and again with two others under tighter
