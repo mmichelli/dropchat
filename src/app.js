@@ -1,5 +1,6 @@
 import {joinRoom} from 'trystero'
 import qrcode from 'qrcode-generator'
+import {T, Tn, lang, localise} from './i18n.js'
 
 const APP_ID = 'dropchat.app/v1'
 const PIECE = 2 * 1024 * 1024 // bytes per transfer piece; bounds memory use on both sides
@@ -59,8 +60,9 @@ const fmtBytes = n => {
   while (n >= 1024 && i < u.length - 1) { n /= 1024; i++ }
   return `${n >= 100 || i === 0 ? Math.round(n) : n.toFixed(1)} ${u[i]}`
 }
-const fmtTime = t => new Date(t).toLocaleTimeString([], {hour: '2-digit', minute: '2-digit'})
-const fmtEta = s => (s > 5400 ? `${Math.round(s / 3600)} hours` : s > 90 ? `${Math.ceil(s / 60)} minutes` : s > 50 ? '1 minute' : `${Math.max(1, Math.ceil(s / 5) * 5)} seconds`)
+const fmtTime = t => new Date(t).toLocaleTimeString(lang, {hour: '2-digit', minute: '2-digit'})
+const unit = (n, u) => new Intl.NumberFormat(lang, {style: 'unit', unit: u, unitDisplay: 'long'}).format(n)
+const fmtEta = s => (s > 5400 ? unit(Math.round(s / 3600), 'hour') : s > 50 ? unit(Math.max(1, Math.ceil(s / 60)), 'minute') : unit(Math.max(1, Math.ceil(s / 5) * 5), 'second'))
 const ext = name => (name.includes('.') ? name.split('.').pop().slice(0, 4) : 'file')
 const hue = id => [...id].reduce((a, c) => (a * 31 + c.charCodeAt(0)) % 360, 7)
 
@@ -97,6 +99,7 @@ let skipReload = false
 
 // ---------- entry ----------
 
+localise()
 const secret = parseSecret(location.hash)
 if (secret) enterRoom(secret)
 else showLanding()
@@ -113,12 +116,12 @@ function showLanding() {
     const code = parseCode($('joinInput').value)
     const s = code ? '' : parseSecret($('joinInput').value)
     if (s) return void (location.hash = s)
-    if (!code) return wrong('Not a room link or code.')
+    if (!code) return wrong(T('bad_link'))
     const go = $('joinForm').querySelector('button')
     go.disabled = true
     let r
-    try { r = await codeRoom(code) } catch { go.disabled = false; return wrong('Can’t get online.') }
-    const late = setTimeout(() => { r.leave().catch(() => {}); go.disabled = false; wrong('No room with that code.') }, 20000)
+    try { r = await codeRoom(code) } catch { go.disabled = false; return wrong(T('offline')) }
+    const late = setTimeout(() => { r.leave().catch(() => {}); go.disabled = false; wrong(T('no_such_code')) }, 20000)
     r.makeAction('key').onMessage(got => {
       got = parseSecret(String(got))
       if (!got) return
@@ -141,7 +144,7 @@ function showLanding() {
     const files = droppedFiles(e)
     if (!files.length) {
       const was = veil.innerHTML
-      veil.innerHTML = 'Folders can’t be sent.<small>Zip it first.</small>'
+      veil.replaceChildren(T('no_folders'), el('small', null, T('zip_first')))
       veil.hidden = false
       return void setTimeout(() => { veil.hidden = true; veil.innerHTML = was }, 2600)
     }
@@ -200,8 +203,8 @@ async function enterRoom(secret, firstFiles = []) {
   const announce = text => { $('announce').textContent = ''; setTimeout(() => { $('announce').textContent = text }, 60) }
 
   if (!window.RTCPeerConnection) {
-    setStatus('dead', 'This browser isn’t up to it')
-    sys('This browser can’t do this. Try Chrome, Firefox, Safari or Edge.', true)
+    setStatus('dead', T('browser_short'))
+    sys(T('browser_long'), true)
     return
   }
 
@@ -226,8 +229,8 @@ async function enterRoom(secret, firstFiles = []) {
       roomId
     )
   } catch (e) {
-    setStatus('dead', 'Couldn’t open the room')
-    sys('Couldn’t open the room: ' + e.message, true)
+    setStatus('dead', T('no_room'))
+    sys(T('no_room') + ': ' + e.message, true)
     return
   }
 
@@ -249,11 +252,13 @@ async function enterRoom(secret, firstFiles = []) {
   }
 
   const peers = new Map() // peerId -> {name, ms}
-  let myName = (typeof saved.name === 'string' && saved.name.slice(0, 32)) || `Guest ${10 + Math.floor(Math.random() * 90)}`
+  let myName = (typeof saved.name === 'string' && saved.name.slice(0, 32)) || T('guest', {n: 10 + Math.floor(Math.random() * 90)})
   let myId = 'me'
   $('name').value = myName
-  const nameOf = id => peers.get(id)?.name || 'Someone'
+  const nameOf = id => peers.get(id)?.name || T('someone')
   const quiet = p => p.catch(() => {})
+  // Reasons that travel between people go as keys, so each reads them in their own language.
+  const said = why => (typeof why === 'string' && why[0] === '@' ? T(why.slice(1)) : String(why || ''))
   const localStreams = {cam: null, screen: null}
   const gens = {cam: 0, screen: 0} // the number of the current call / screen share
   let genCount = 0
@@ -286,8 +291,8 @@ async function enterRoom(secret, firstFiles = []) {
       linkEl.append(avatar(myId, myName), el('i', 'cord'))
       for (const [id, p] of [...peers].slice(0, 3)) linkEl.append(avatar(id, p.name))
     }
-    if (n) setStatus('live', n === 1 ? `${nameOf([...peers.keys()][0])} is here with you` : `${n} others are here with you`)
-    else setStatus('', looking ? 'Looking for the others…' : 'Nobody else here yet')
+    if (n) setStatus('live', n === 1 ? T('one_here', {name: nameOf([...peers.keys()][0])}) : Tn('others_here', n))
+    else setStatus('', looking ? T('looking') : T('nobody_yet'))
     renderMediaButtons()
     refreshOffers()
   }
@@ -307,22 +312,22 @@ async function enterRoom(secret, firstFiles = []) {
   room.getSelf().then(s => { myId = s.peerId; renderPeople() }).catch(() => {})
   renderPeople()
   const hero = el('div', 'hero')
-  const heroTitle = el('h2', null, made ? 'It’s just you so far.' : 'Looking for the others…')
+  const heroTitle = el('h2', null, made ? T('just_you') : T('looking'))
   const heroWhy = el('p')
-  const heroBtn = el('button', 'primary', share ? 'Share the link' : 'Copy the link')
+  const heroBtn = el('button', 'primary', share ? T('share_link') : T('copy_link'))
   const heroNote = el('p', 'copied', '')
   heroBtn.onclick = () => {
     if (share) return void share()
     $('copy').click()
-    heroNote.textContent = 'Copied.'
+    heroNote.textContent = T('copied')
   }
   heroBtn.hidden = !made
   hero.append(heroTitle, heroBtn, heroNote)
   if (looking) setTimeout(() => {
     if (!looking) return
     looking = false
-    heroTitle.textContent = 'Nobody’s here.'
-    heroWhy.textContent = 'They may have left, or a network is blocking the connection.'
+    heroTitle.textContent = T('nobody_here')
+    heroWhy.textContent = T('nobody_why')
     heroBtn.hidden = false
     hero.insertBefore(heroWhy, heroBtn)
     refreshStatus()
@@ -330,7 +335,7 @@ async function enterRoom(secret, firstFiles = []) {
   if (!kept.length) append(hero)
 
   room.onPeerJoin(({peerId}) => {
-    peers.set(peerId, {name: 'Someone', announced: false})
+    peers.set(peerId, {name: T('someone'), announced: false})
     looking = false
     // What was written while nobody was here goes to the first person who turns up.
     for (const m of held.splice(0)) {
@@ -357,26 +362,26 @@ async function enterRoom(secret, firstFiles = []) {
   room.onPeerLeave(({peerId}) => {
     const p = peers.get(peerId)
     if (!p) return
-    sys(`${p.name} has left.`)
+    sys(T('left', {name: p.name}))
     peers.delete(peerId)
     renderPeople()
     clearTimeout(typers.get(peerId))
     if (typers.delete(peerId)) renderTyping()
     for (const m of outbox.get(peerId)?.values() || []) { m.missed.set(peerId, p.name); renderMissed(m) }
-    for (const r of [...recvs.values()]) if (r.peerId === peerId) failRecv(r, 'The sender left before it finished.', false, true)
+    for (const r of [...recvs.values()]) if (r.peerId === peerId) failRecv(r, T('sender_left'), false, true)
     for (const c of offerCards.values()) if (c.peerId === peerId && !c.done) c.gone()
     for (const key of [...tiles.keys()]) if (key.startsWith(peerId + ':')) removeTile(key)
     if (printers.delete(peerId)) renderPrintButtons()
-    for (const ask of [...asks.values()]) if (ask.printerId === peerId) ask.settle(false, `${p.name} left before it printed.`)
+    for (const ask of [...asks.values()]) if (ask.printerId === peerId) ask.settle(false, T('left_before_print', {name: p.name}))
     for (const job of [...jobs.values()]) if (job.peerId === peerId) job.gone()
   })
 
   A.hello.onMessage(({name}, {peerId}) => {
     const p = peers.get(peerId)
     if (!p) return
-    name = String(name || '').slice(0, 32).trim() || 'Someone'
-    if (!p.announced) append(el('div', 'sys arrive', `${name} has arrived.`))
-    else if (p.name !== name) sys(`${p.name} now goes by ${name}.`)
+    name = String(name || '').slice(0, 32).trim() || T('someone')
+    if (!p.announced) append(el('div', 'sys arrive', T('arrived', {name})))
+    else if (p.name !== name) sys(T('renamed', {old: p.name, name}))
     p.name = name
     p.announced = true
     renderPeople()
@@ -385,10 +390,10 @@ async function enterRoom(secret, firstFiles = []) {
   })
 
   const ERR = {
-    'peer-connect-failed': 'Couldn’t connect. Try another network.',
-    'relay-failed': 'Can’t get online.',
-    'decrypt-failed': 'Someone knocked with the wrong link.',
-    'room-full': 'This room is full.'
+    'peer-connect-failed': T('no_connect'),
+    'relay-failed': T('offline'),
+    'decrypt-failed': T('wrong_link'),
+    'room-full': T('room_full')
   }
   const seenErr = new Set()
   room.onError(err => {
@@ -396,7 +401,7 @@ async function enterRoom(secret, firstFiles = []) {
     seenErr.add(err.code)
     setTimeout(() => seenErr.delete(err.code), 30000)
     if (ERR[err.code]) sys(ERR[err.code], true)
-    if (err.code === 'relay-failed') setStatus('dead', 'No connection')
+    if (err.code === 'relay-failed') setStatus('dead', T('no_connection'))
   })
 
   // ---------- chat ----------
@@ -418,7 +423,7 @@ async function enterRoom(secret, firstFiles = []) {
   const bubble = (who, mine, ts, peerId) => {
     const m = el('div', 'msg' + (mine ? ' me' : ''))
     if (peerId) m.style.setProperty('--c', colorOf(peerId))
-    m.append(el('div', 'meta', `${mine ? 'You' : who} · ${fmtTime(ts)}`))
+    m.append(el('div', 'meta', `${mine ? T('you') : who} · ${fmtTime(ts)}`))
     const b = el('div', 'bubble')
     m.append(b)
     m.big = () => b.classList.add('big')
@@ -438,11 +443,11 @@ async function enterRoom(secret, firstFiles = []) {
     if (!k.h || !k.m) continue
     // Written while alone and never sent: it waits again.
     const m = {id: ++msgCount, text: String(k.x), bubble: b, waiting: new Set(), missed: new Map(), note: null, kept: k}
-    m.holdNote = el('div', 'meta', 'Not sent yet.')
+    m.holdNote = el('div', 'meta', T('not_sent'))
     b.msg.append(m.holdNote)
     held.push(m)
   }
-  if (Array.isArray(saved.files) && saved.files.length) sys(`No longer on offer: ${saved.files.join(', ')}.`)
+  if (Array.isArray(saved.files) && saved.files.length) sys(T('off_offer', {files: saved.files.join(', ')}))
   keep()
 
   // Hand a message to the people still waiting for it. One at a time, in order, so a short
@@ -462,7 +467,7 @@ async function enterRoom(secret, firstFiles = []) {
     const names = [...m.missed.values()]
     if (!names.length) { m.note?.remove(); m.note = null; return }
     if (!m.note) { m.note = el('div', 'meta missed'); m.bubble.msg.append(m.note) }
-    m.note.textContent = `May not have reached ${names.join(', ')}.`
+    m.note.textContent = T('maybe_missed', {names: names.join(', ')})
   }
   A.ack.onMessage((id, {peerId}) => {
     const m = outbox.get(peerId)?.get(id)
@@ -500,7 +505,7 @@ async function enterRoom(secret, firstFiles = []) {
     if (!peers.size) {
       k.h = 1
       keep()
-      m.holdNote = el('div', 'meta', 'Not sent yet.')
+      m.holdNote = el('div', 'meta', T('not_sent'))
       b.msg.append(m.holdNote)
       return void held.push(m)
     }
@@ -525,7 +530,7 @@ async function enterRoom(secret, firstFiles = []) {
   })
   function renderTyping() {
     const names = [...typers.keys()].map(nameOf)
-    $('typing').textContent = names.length ? `${names.join(', ')} ${names.length > 1 ? 'are' : 'is'} typing…` : ''
+    $('typing').textContent = names.length ? T(names.length > 1 ? 'typing_many' : 'typing_one', {names: names.join(', ')}) : ''
   }
 
   const baseTitle = document.title
@@ -534,7 +539,7 @@ async function enterRoom(secret, firstFiles = []) {
   let audio
   let silent = false
   try { silent = localStorage.getItem('dropchat:silent') === '1' } catch {}
-  const soundState = () => { $('soundBtn').textContent = silent ? 'Sound off' : 'Sound on'; $('soundBtn').setAttribute('aria-pressed', String(!silent)) }
+  const soundState = () => { $('soundBtn').textContent = silent ? T('sound_off') : T('sound_on'); $('soundBtn').setAttribute('aria-pressed', String(!silent)) }
   $('soundBtn').onclick = () => {
     silent = !silent
     try { localStorage.setItem('dropchat:silent', silent ? '1' : '0') } catch {}
@@ -545,7 +550,7 @@ async function enterRoom(secret, firstFiles = []) {
   window.addEventListener('pointerdown', wake)
   window.addEventListener('keydown', wake)
   function flashTitle() {
-    document.title = '• New in Dropchat'
+    document.title = '• ' + T('new_in')
     if (!audio || silent) return
     try {
       const t = audio.currentTime
@@ -583,7 +588,7 @@ async function enterRoom(secret, firstFiles = []) {
     if (!phone && host.parentNode !== $('panel')) $('panel').prepend(host)
 
     const sending = fromId === myId
-    const who = id => (id === myId ? 'You' : nameOf(id))
+    const who = id => (id === myId ? T('you') : nameOf(id))
     const node = el('div', 'wire')
 
     // Two circles: the sender's shrinks while the receiver's grows, so the file visibly moves from one person to the other.
@@ -602,12 +607,12 @@ async function enterRoom(secret, firstFiles = []) {
     const num = el('span', null, '0')
     pct.append(num, el('sup', null, '%'))
     const fname = el('div', 'fname', fileName)
-    const meta = el('div', 'meta', 'Starting…')
-    const keep = el('div', 'keep', 'Keep this page open.')
+    const meta = el('div', 'meta', T('starting'))
+    const keep = el('div', 'keep', T('keep_open'))
     node.append(stage, names, pct, fname, meta, keep)
     host.append(node)
     host.hidden = false
-    announce(sending ? `Sending ${fileName} to ${who(toId)}.` : `Receiving ${fileName} from ${who(fromId)}.`)
+    announce(sending ? T('a_sending', {file: fileName, name: who(toId)}) : T('a_receiving', {file: fileName, name: who(fromId)}))
     const place = f => {
       f = Math.max(0, Math.min(1, f))
       node.style.setProperty('--a', (26 + 94 * Math.sqrt(1 - f)).toFixed(1) + 'px')
@@ -618,15 +623,15 @@ async function enterRoom(secret, firstFiles = []) {
     return {
       set(f, text) {
         num.textContent = Math.floor(place(f) * 100)
-        meta.textContent = text.split(' · ').slice(1).join(' · ').replace(/^a/, 'A') || (sending ? 'Sending' : 'Receiving')
+        meta.textContent = text.split(' · ').slice(1).join(' · ').replace(/^./u, c => c.toLocaleUpperCase(lang)) || (sending ? T('sending') : T('receiving'))
       },
       done(ok, text) {
         node.classList.add(ok ? 'ok' : 'bad')
         if (ok) place(1)
-        pct.textContent = ok ? 'Done.' : 'Stopped.'
+        pct.textContent = ok ? T('done') : T('stopped')
         meta.textContent = text
-        announce(ok ? `${fileName} ${sending ? 'was delivered' : 'has arrived'}.` : `${fileName} stopped. ${text}`)
-        keep.textContent = ok ? '' : 'It didn’t make it.'
+        announce(ok ? T(sending ? 'a_delivered' : 'a_arrived', {file: fileName}) : T('a_stopped', {file: fileName}) + ' ' + text)
+        keep.textContent = ok ? '' : T('didnt_make_it')
         setTimeout(() => { node.remove(); host.hidden = !host.children.length }, ok ? 7000 : 9000)
       }
     }
@@ -667,18 +672,18 @@ async function enterRoom(secret, firstFiles = []) {
         b0 = done
       }
       const pct = size ? Math.floor((done / size) * 100) : 100
-      return rate > 0 && done < size ? `${pct}% · about ${fmtEta((size - done) / rate)} left` : `${pct}%`
+      return rate > 0 && done < size ? `${pct}% · ${T('eta', {time: fmtEta((size - done) / rate)})}` : `${pct}%`
     }
   }
 
-  const idleText = () => (peers.size ? 'Ready.' : 'Nobody here yet.')
+  const idleText = () => (peers.size ? T('ready') : T('nobody_here_yet'))
   function refreshOffers() { for (const f of myFiles.values()) if (f.idle) f.state.textContent = idleText() }
   function offerFiles(list) {
     for (const file of list) {
       const info = {id: crypto.randomUUID(), name: file.name || 'file', size: file.size, type: file.type || ''}
       const {card, acts} = fileCard(bubble('', true, Date.now()), info)
       const state = el('span', 'state', idleText())
-      const remove = el('button', 'quiet', 'Take back')
+      const remove = el('button', 'quiet', T('take_back'))
       acts.append(state, remove)
       const entry = {file, info, card, state, idle: true, printRow: el('div', 'printrow')}
       card.append(entry.printRow)
@@ -690,10 +695,10 @@ async function enterRoom(secret, firstFiles = []) {
         keep()
         for (const ac of sends.values()) if (ac.file === info.id) { ac.taken = true; ac.abort() }
         remove.remove()
-        for (const ask of entry.asks || []) ask.settle(false, 'Taken back.')
+        for (const ask of entry.asks || []) ask.settle(false, T('taken_back'))
         entry.printRow.remove()
         entry.idle = false
-        state.textContent = 'Taken back.'
+        state.textContent = T('taken_back')
         quiet(A.unoffer.send({id: info.id}))
       }
       quiet(A.offer.send(info))
@@ -705,13 +710,13 @@ async function enterRoom(secret, firstFiles = []) {
     const t = String(data?.t || '')
     const f = myFiles.get(data?.id)
     if (!t) return
-    if (!f) return void quiet(A.fin.send({t, ok: false, why: 'The sender took this file back.'}, {target: peerId}))
+    if (!f) return void quiet(A.fin.send({t, ok: false, why: '@sender_took_back'}, {target: peerId}))
     const ac = new AbortController()
     ac.file = f.info.id
     ac.peer = peerId
     sends.set(t, ac)
     const who = nameOf(peerId)
-    const pr = progressRow(`Sending to ${who}…`)
+    const pr = progressRow(T('sending_to', {name: who}) + '…')
     f.card.append(pr.row)
     f.idle = false
     f.state.textContent = ''
@@ -731,7 +736,7 @@ async function enterRoom(secret, firstFiles = []) {
             const done = off + p * buf.byteLength
             pr.set(done / size)
             const txt = rate(done)
-            pr.lab.textContent = `Sending to ${who} · ${txt}`
+            pr.lab.textContent = `${T('sending_to', {name: who})} · ${txt}`
             w.set(done / size, txt)
           }
         })
@@ -739,21 +744,21 @@ async function enterRoom(secret, firstFiles = []) {
       await A.fin.send({t, ok: true}, {target: peerId})
       pr.set(1)
       pr.bar.remove()
-      pr.lab.textContent = `Sent to ${who}.`
-      w.done(true, 'Safely delivered.')
+      pr.lab.textContent = T('sent_to', {name: who})
+      w.done(true, T('delivered'))
     } catch (e) {
       pr.bar.remove()
       const why =
-        ac.taken ? 'You took it back.' :
-        ac.disk ? `${who} couldn’t save it.` :
-        e?.kind === 'aborted' || e?.kind === 'rejected' ? `${who} cancelled.` :
-        e?.kind === 'disconnected' ? `${who} left before it finished.` :
-        e?.name === 'NotReadableError' || e?.name === 'NotFoundError' ? 'The file moved or changed. Add it again.' :
-        `Couldn’t get it to ${who}.`
+        ac.taken ? T('you_took_back') :
+        ac.disk ? T('couldnt_save_peer', {name: who}) :
+        e?.kind === 'aborted' || e?.kind === 'rejected' ? T('peer_cancelled', {name: who}) :
+        e?.kind === 'disconnected' ? T('peer_left_mid', {name: who}) :
+        e?.name === 'NotReadableError' || e?.name === 'NotFoundError' ? T('file_moved') :
+        T('couldnt_send', {name: who})
       pr.lab.textContent = why
       w.done(false, why)
-      if (ac.taken) quiet(A.fin.send({t, ok: false, why: 'The sender took this file back.'}, {target: peerId}))
-      else if (e?.kind !== 'aborted' && e?.kind !== 'rejected' && e?.kind !== 'disconnected') quiet(A.fin.send({t, ok: false, why: 'The sender’s computer couldn’t read the file.'}, {target: peerId}))
+      if (ac.taken) quiet(A.fin.send({t, ok: false, why: '@sender_took_back'}, {target: peerId}))
+      else if (e?.kind !== 'aborted' && e?.kind !== 'rejected' && e?.kind !== 'disconnected') quiet(A.fin.send({t, ok: false, why: '@sender_cant_read'}, {target: peerId}))
     } finally {
       sends.delete(t)
     }
@@ -806,8 +811,8 @@ async function enterRoom(secret, firstFiles = []) {
     info = {id: info.id, name: String(info.name || 'file').replace(/[\/\\\0]/g, '_').slice(0, 255), size: Math.max(0, Number(info.size) || 0), type: String(info.type || '').slice(0, 100)}
     const {card, acts} = fileCard(bubble(nameOf(peerId), false, Date.now(), peerId), info)
     const state = el('span', 'state')
-    const save = el('button', 'primary', 'Download')
-    const cancel = el('button', null, 'Cancel')
+    const save = el('button', 'primary', T('download'))
+    const cancel = el('button', null, T('cancel'))
     cancel.hidden = true
     acts.append(save, cancel, state)
     const pr = progressRow('')
@@ -815,14 +820,14 @@ async function enterRoom(secret, firstFiles = []) {
     pr.row.hidden = true
     card.append(pr.row)
     if (!canStream && info.size > 1.5 * 1024 ** 3) {
-      card.append(el('div', 'state', 'Too big for this browser. Use Chrome or Edge.'))
+      card.append(el('div', 'state', T('too_big')))
     }
     const ctl = {
       peerId, info, done: false, partial: null, busy: false,
       gone() {
         ctl.away = true
         save.disabled = true
-        if (!ctl.done && !ctl.partial) { state.className = 'state'; state.textContent = 'Gone.' }
+        if (!ctl.done && !ctl.partial) { state.className = 'state'; state.textContent = T('gone') }
         renderAll()
       },
       // The sender took the file back: what was kept of it is no use any more.
@@ -830,7 +835,7 @@ async function enterRoom(secret, firstFiles = []) {
         const kept = ctl.partial
         ctl.partial = null
         kept?.then(p => p?.sink.abort())
-        if (kept) { save.textContent = 'Download'; state.className = 'state' }
+        if (kept) { save.textContent = T('download'); state.className = 'state' }
       },
       back() {
         ctl.away = false
@@ -844,7 +849,7 @@ async function enterRoom(secret, firstFiles = []) {
         const kept = ctl.partial
         ctl.partial = null
         const p = await kept
-        if (!p || !peers.has(peerId) || ctl.away) { p?.sink.abort(); save.textContent = 'Try again'; return }
+        if (!p || !peers.has(peerId) || ctl.away) { p?.sink.abort(); save.textContent = T('try_again'); return }
         ctl.pull(p.sink, undefined, p.got)
       }
     }
@@ -854,13 +859,13 @@ async function enterRoom(secret, firstFiles = []) {
 
     cancel.onclick = () => {
       const r = [...recvs.values()].find(r => r.info.id === info.id)
-      if (r) failRecv(r, 'Cancelled.')
+      if (r) failRecv(r, T('cancelled'))
     }
     save.onclick = async () => {
       if (ctl.partial) return void ctl.resume()
       let sink
       try { sink = await openSink(info) } catch (e) {
-        if (e?.name !== 'AbortError') { state.className = 'state bad'; state.textContent = 'Couldn’t save there.' }
+        if (e?.name !== 'AbortError') { state.className = 'state bad'; state.textContent = T('cant_save_there') }
         return
       }
       if (!peers.has(peerId)) { sink.abort(); return ctl.gone() }
@@ -890,10 +895,10 @@ async function enterRoom(secret, firstFiles = []) {
           pr.row.hidden = true
           cancel.hidden = true
           save.hidden = false
-          r.wire.done(ok, ok ? (r.after ? 'Ready to print.' : 'It’s all yours.') : text)
+          r.wire.done(ok, ok ? (r.after ? T('ready_to_print') : T('all_yours')) : text)
           if (r.after) { r.ui(ok ? '' : text, ok ? '' : 'bad'); return r.after(ok, text, url) }
-          save.textContent = ok ? 'Download again' : ctl.partial ? 'Resume' : 'Try again'
-          r.ui(ctl.partial && info.size ? `${text} ${Math.floor((r.got / info.size) * 100)}% is kept.` : text, ok ? 'ok' : 'bad')
+          save.textContent = ok ? T('download_again') : ctl.partial ? T('resume') : T('try_again')
+          r.ui(ctl.partial && info.size ? `${text} ${T('kept', {pct: Math.floor((r.got / info.size) * 100)})}` : text, ok ? 'ok' : 'bad')
           if (ok) ctl.done = true
           renderAll()
           if (url) {
@@ -918,8 +923,8 @@ async function enterRoom(secret, firstFiles = []) {
       cancel.hidden = false
       pr.row.hidden = false
       pr.set(info.size ? from / info.size : 0)
-      r.ui(from ? 'Resuming…' : 'Starting…')
-      A.want.send({id: info.id, t, from}, {target: peerId}).catch(() => failRecv(r, 'Couldn’t reach the sender.', false, true))
+      r.ui(from ? T('resuming') : T('starting'))
+      A.want.send({id: info.id, t, from}, {target: peerId}).catch(() => failRecv(r, T('cant_reach_sender'), false, true))
       return r
     }
     ctl.card = card
@@ -950,7 +955,7 @@ async function enterRoom(secret, firstFiles = []) {
   function renderAll() {
     const n = pending().length
     $('allbar').hidden = n < 2
-    $('allBtn').textContent = `Download all ${n}`
+    $('allBtn').textContent = T('download_all', {n})
   }
   $('allBtn').onclick = async () => {
     const list = pending()
@@ -979,10 +984,10 @@ async function enterRoom(secret, firstFiles = []) {
     r.over = true
     try {
       const url = await r.sink.close()
-      r.end(true, r.after ? 'Got it.' : r.sink.disk ? 'Saved.' : 'Got it. Have a look in your Downloads folder.', url)
+      r.end(true, r.after ? T('got_it') : r.sink.disk ? T('saved') : T('in_downloads'), url)
     } catch {
       r.over = false
-      failRecv(r, 'Couldn’t finish saving the file.')
+      failRecv(r, T('cant_finish_saving'))
     }
   }
 
@@ -1008,22 +1013,22 @@ async function enterRoom(secret, firstFiles = []) {
         r.got += bytes.byteLength
         r.gates--
         r.progress(r.got)
-        if (r.got > r.info.size) failRecv(r, 'The file arrived damaged.')
+        if (r.got > r.info.size) failRecv(r, T('damaged'))
         else settleRecv(r)
       })
-      .catch(() => { r.broken = true; failRecv(r, 'Couldn’t save it. Is your disk full?') })
+      .catch(() => { r.broken = true; failRecv(r, T('disk_full')) })
   })
   // The sender's "that was all" can be handled before a small last piece is through its gate (a small message is not
   // held back behind one that waits), so the count is judged only once no piece is on its way in.
   function settleRecv(r) {
     if (!r.fin || r.over) return
     if (r.got === r.info.size) finishRecv(r)
-    else if (r.gates <= 0) failRecv(r, 'Only part of it arrived.', false, true)
+    else if (r.gates <= 0) failRecv(r, T('only_part'), false, true)
   }
   A.fin.onMessage((data, {peerId}) => {
     const r = recvs.get(String(data?.t))
     if (!r || r.peerId !== peerId) return
-    if (!data.ok) return failRecv(r, String(data.why || 'The sender stopped it.').slice(0, 200), true)
+    if (!data.ok) return failRecv(r, (data.why ? said(data.why) : T('sender_stopped')).slice(0, 200), true)
     r.chain.then(() => {
       r.fin = true
       settleRecv(r)
@@ -1080,7 +1085,7 @@ async function enterRoom(secret, firstFiles = []) {
       for (const id of printers) {
         const ask = asks.get(`${id}:${entry.info.id}`)
         if (ask && !ask.over) continue
-        const b = el('button', null, `Print at ${nameOf(id)}’s`)
+        const b = el('button', null, T('print_at', {name: nameOf(id)}))
         b.onclick = () => askToPrint(entry, id)
         entry.printRow.prepend(b)
       }
@@ -1091,7 +1096,7 @@ async function enterRoom(secret, firstFiles = []) {
     const key = `${printerId}:${entry.info.id}`
     const who = nameOf(printerId)
     asks.get(key)?.line.remove()
-    const line = el('div', 'state', `Asked ${who} to print it.`)
+    const line = el('div', 'state', T('asked_print', {name: who}))
     entry.printRow.append(line)
     const ask = {
       printerId, line, over: false,
@@ -1107,15 +1112,15 @@ async function enterRoom(secret, firstFiles = []) {
     entry.asks = [...(entry.asks || []), ask]
     asks.set(key, ask)
     renderPrintButtons(entry)
-    A.print.send({id: entry.info.id}, {target: printerId}).catch(() => ask.settle(false, `Couldn’t reach ${who}.`))
+    A.print.send({id: entry.info.id}, {target: printerId}).catch(() => ask.settle(false, T('cant_reach', {name: who})))
   }
 
   A.printed.onMessage((data, {peerId}) => {
     const ask = asks.get(`${peerId}:${data?.id}`)
     if (!ask) return
     const who = nameOf(peerId)
-    const why = String(data.why || '').slice(0, 200)
-    ask.settle(!!data.ok, data.ok ? `Printed at ${who}’s.` : `${who} didn’t print it.${why ? ' ' + why : ''}`)
+    const why = said(data.why).slice(0, 200)
+    ask.settle(!!data.ok, data.ok ? T('printed_at', {name: who}) : T('didnt_print', {name: who}) + (why ? ' ' + why : ''))
   })
 
   A.printer.onMessage((data, {peerId}) => {
@@ -1125,7 +1130,7 @@ async function enterRoom(secret, firstFiles = []) {
     if (on) printers.add(peerId)
     else printers.delete(peerId)
     const who = nameOf(peerId)
-    sys(on ? `${who} is sharing a printer.` : `${who} stopped sharing their printer.`)
+    sys(T(on ? 'peer_shares' : 'peer_unshares', {name: who}))
     renderPrintButtons()
   })
 
@@ -1134,10 +1139,10 @@ async function enterRoom(secret, firstFiles = []) {
     const key = `${peerId}:${id}`
     const ctl = offerCards.get(id)
     const no = why => quiet(A.printed.send({id, ok: false, why}, {target: peerId}))
-    if (!sharingPrinter) return no('Their printer isn’t shared any more.')
-    if (!ctl || ctl.peerId !== peerId || ctl.away) return no('That file didn’t reach them.')
+    if (!sharingPrinter) return no('@not_shared')
+    if (!ctl || ctl.peerId !== peerId || ctl.away) return no('@file_not_there')
     if (jobs.has(key)) return
-    if (!printable(ctl.info)) return no('Only PDFs and pictures up to 200 MB can be printed.')
+    if (!printable(ctl.info)) return no('@only_pdf')
     jobs.set(key, printJob(ctl, key))
     if (document.hidden) flashTitle()
   })
@@ -1148,15 +1153,15 @@ async function enterRoom(secret, firstFiles = []) {
     const id = info.id
     const who = nameOf(peerId)
     const box = el('div', 'printjob')
-    const line = el('div', 'state', `${who} would like this printed on your printer.`)
+    const line = el('div', 'state', T('wants_print', {name: who}))
     const acts = el('div', 'acts')
-    const yes = el('button', 'primary', 'Accept')
-    const no = el('button', null, 'Decline')
+    const yes = el('button', 'primary', T('accept'))
+    const no = el('button', null, T('decline'))
     acts.append(yes, no)
     box.append(line, acts)
     ctl.card.append(box)
     log.scrollTop = log.scrollHeight
-    announce(`${who} would like ${info.name} printed.`)
+    announce(T('a_wants_print', {name: who, file: info.name}))
     let frame, url, r
     const job = {peerId, over: false}
     const close = () => {
@@ -1165,7 +1170,7 @@ async function enterRoom(secret, firstFiles = []) {
       acts.replaceChildren()
       frame?.remove()
       if (url) URL.revokeObjectURL(url)
-      if (r && !r.over) failRecv(r, 'Stopped.')
+      if (r && !r.over) failRecv(r, T('stopped'))
     }
     const finish = (ok, why, text) => {
       if (job.over) return
@@ -1178,40 +1183,40 @@ async function enterRoom(secret, firstFiles = []) {
       if (job.over) return
       close()
       line.className = 'state'
-      line.textContent = 'Not printed.'
+      line.textContent = T('not_printed')
     }
-    job.unshare = () => finish(false, 'Their printer isn’t shared any more.', 'Not printed.')
-    no.onclick = () => finish(false, '', 'Declined.')
+    job.unshare = () => finish(false, '@not_shared', T('not_printed'))
+    no.onclick = () => finish(false, '', T('declined'))
     yes.onclick = () => {
       if (!peers.has(peerId)) return job.gone()
-      if ([...recvs.values()].some(x => x.info.id === id)) return void (line.textContent = `${who} would like this printed. It’s still downloading.`)
+      if ([...recvs.values()].some(x => x.info.id === id)) return void (line.textContent = T('wants_print_wait', {name: who}))
       acts.replaceChildren()
-      line.textContent = 'Fetching it…'
+      line.textContent = T('fetching')
       r = ctl.pull(memorySink(info), async (ok, text, got) => {
         if (job.over) { if (got) URL.revokeObjectURL(got); return }
-        if (!ok) return finish(false, 'It didn’t reach their computer.', `It didn’t arrive. ${text}`)
+        if (!ok) return finish(false, '@didnt_reach_printer', `${T('didnt_arrive')} ${text}`)
         const blob = await fetch(got).then(x => x.blob())
         URL.revokeObjectURL(got)
         if (job.over) return
         const type = sniff(new Uint8Array(await blob.slice(0, 1024).arrayBuffer()))
-        if (!type) return finish(false, 'It isn’t a PDF or a picture.', 'Not a PDF or a picture.')
+        if (!type) return finish(false, '@isnt_pdf', T('not_pdf'))
         url = URL.createObjectURL(new Blob([blob], {type}))
         frame = sheet(url, type, info.name)
-        line.textContent = 'Ready to print.'
-        const go = el('button', 'primary', 'Print')
-        const skip = el('button', null, 'Don’t print')
+        line.textContent = T('ready_to_print')
+        const go = el('button', 'primary', T('print'))
+        const skip = el('button', null, T('dont_print'))
         acts.replaceChildren(go, skip)
-        skip.onclick = () => finish(false, '', 'Not printed.')
+        skip.onclick = () => finish(false, '', T('not_printed'))
         go.onclick = () => {
           const shown = printSheet(frame, url)
-          line.textContent = shown ? 'Did it come out of the printer?' : 'Opened in a new tab. Did it print?'
-          const done = el('button', 'primary', 'It printed')
-          const again = el('button', null, 'Print again')
-          const fail = el('button', null, 'It didn’t print')
+          line.textContent = shown ? T('did_it_print') : T('new_tab_print')
+          const done = el('button', 'primary', T('it_printed'))
+          const again = el('button', null, T('print_again'))
+          const fail = el('button', null, T('it_didnt_print'))
           acts.replaceChildren(done, again, fail)
-          done.onclick = () => finish(true, '', 'Printed.')
+          done.onclick = () => finish(true, '', T('printed'))
           again.onclick = go.onclick
-          fail.onclick = () => finish(false, 'The printer didn’t manage it.', 'Not printed.')
+          fail.onclick = () => finish(false, '@printer_failed', T('not_printed'))
         }
       })
     }
@@ -1222,9 +1227,9 @@ async function enterRoom(secret, firstFiles = []) {
     sharingPrinter = !sharingPrinter
     if (!sharingPrinter) for (const job of [...jobs.values()]) job.unshare()
     quiet(A.printer.send({on: sharingPrinter}))
-    $('printerBtn').textContent = sharingPrinter ? 'Stop sharing my printer' : 'Share my printer'
+    $('printerBtn').textContent = sharingPrinter ? T('unshare_printer') : T('share_printer')
     $('printerBtn').classList.toggle('on', sharingPrinter)
-    sys(sharingPrinter ? 'Your printer is shared.' : 'Your printer isn’t shared any more.')
+    sys(sharingPrinter ? T('printer_shared') : T('printer_unshared'))
   }
 
   // ---------- drop, paste, attach ----------
@@ -1251,7 +1256,7 @@ async function enterRoom(secret, firstFiles = []) {
     dragging(false)
     const files = droppedFiles(e)
     if (files.length) offerFiles(files)
-    else sys('Folders can’t be sent. Zip it first.')
+    else sys(T('no_folders') + ' ' + T('zip_first'))
   })
   window.addEventListener('paste', e => {
     const files = [...(e.clipboardData?.files || [])]
@@ -1266,7 +1271,7 @@ async function enterRoom(secret, firstFiles = []) {
   // and a "stopped" message never removes a newer stream.
   const stopped = new Map() // `${peerId}:${kind}` -> highest number known to have stopped
   const tiles = new Map() // `${peerId}:${kind}` -> {node, who, gen}
-  const tileLabel = (peerId, kind) => `${peerId === 'me' ? 'You' : nameOf(peerId)}${kind === 'screen' ? ' · screen' : ''}`
+  const tileLabel = (peerId, kind) => `${peerId === 'me' ? T('you') : nameOf(peerId)}${kind === 'screen' ? ' · ' + T('screen') : ''}`
 
   function addTile(peerId, kind, stream, muted, gen = 0) {
     const key = `${peerId}:${kind}`
@@ -1282,7 +1287,7 @@ async function enterRoom(secret, firstFiles = []) {
     if (hasVideo && !muted) media.controls = true
     const who = el('div', 'who', tileLabel(peerId, kind))
     if (hasVideo) node.append(media, who)
-    else node.append(media, el('div', null, tileLabel(peerId, kind) + ' · audio'))
+    else node.append(media, el('div', null, tileLabel(peerId, kind) + ' · ' + T('audio')))
     $('videos').append(node)
     $('videos').hidden = false
     tiles.set(key, {node, who, gen})
@@ -1313,7 +1318,7 @@ async function enterRoom(secret, firstFiles = []) {
       if (!gen) return removeTile(key)
       stopped.set(key, Math.max(gen, stopped.get(key) || 0))
       if ((tiles.get(key)?.gen || 0) <= gen) removeTile(key)
-    } else if (data?.on) sys(`${nameOf(peerId)} ${data.kind === 'screen' ? 'is showing their screen' : 'started a video call'}.`)
+    } else if (data?.on) sys(T(data.kind === 'screen' ? 'peer_screen' : 'peer_call', {name: nameOf(peerId)}))
   })
 
   async function startStream(kind) {
@@ -1325,7 +1330,7 @@ async function enterRoom(secret, firstFiles = []) {
         catch { stream = await navigator.mediaDevices.getUserMedia({audio: true}) }
       }
     } catch (e) {
-      if (e?.name !== 'NotAllowedError' || kind !== 'screen') sys(kind === 'screen' ? 'This browser can’t show your screen.' : 'No access to your camera or microphone.', true)
+      if (e?.name !== 'NotAllowedError' || kind !== 'screen') sys(kind === 'screen' ? T('cant_screen') : T('no_camera'), true)
       return
     }
     localStreams[kind] = stream
@@ -1347,9 +1352,9 @@ async function enterRoom(secret, firstFiles = []) {
     renderMediaButtons()
   }
   function renderMediaButtons() {
-    $('callBtn').textContent = localStreams.cam ? 'Hang up' : 'Video call'
+    $('callBtn').textContent = localStreams.cam ? T('hang_up') : T('video_call')
     $('callBtn').classList.toggle('on', !!localStreams.cam)
-    $('screenBtn').textContent = localStreams.screen ? 'Stop showing my screen' : 'Show my screen'
+    $('screenBtn').textContent = localStreams.screen ? T('stop_screen') : T('show_screen')
     $('screenBtn').classList.toggle('on', !!localStreams.screen)
     // Nobody to call or show anything to while alone.
     $('callBtn').disabled = !peers.size && !localStreams.cam
@@ -1365,7 +1370,7 @@ async function enterRoom(secret, firstFiles = []) {
   $('copy').onclick = async () => {
     try { await navigator.clipboard.writeText(link) } catch { $('link').select(); document.execCommand?.('copy') }
     $('copy').classList.add('done')
-    announce('Copied')
+    announce(T('copied'))
     setTimeout(() => $('copy').classList.remove('done'), 1500)
   }
   $('link').onfocus = () => $('link').select()
@@ -1393,7 +1398,7 @@ async function enterRoom(secret, firstFiles = []) {
       quiet(r.leave())
       endCode = null
       $('codeText').replaceChildren()
-      $('copy').setAttribute('aria-label', 'Copy the room link')
+      $('copy').setAttribute('aria-label', T('copy_room_link'))
       if (!leaving) makeCode()
     }
     r.onPeerJoin(({peerId}) => {
@@ -1401,7 +1406,7 @@ async function enterRoom(secret, firstFiles = []) {
       used = true
       quiet(key.send(secret, {target: peerId})).then(() => setTimeout(() => endCode?.(), 3000))
     })
-    $('copy').setAttribute('aria-label', `${code.slice(0, 4)}-${code.slice(4)}. Copy the room link`)
+    $('copy').setAttribute('aria-label', `${code.slice(0, 4)}-${code.slice(4)}. ${T('copy_room_link')}`)
     $('codeText').replaceChildren(...[...code.slice(0, 4), '-', ...code.slice(4)].map((c, i) => {
       const n = el('i', c === '-' ? 'gap' : null, c)
       n.style.animationDelay = i * 45 + 'ms'
@@ -1412,7 +1417,7 @@ async function enterRoom(secret, firstFiles = []) {
   function panelState() {
     const open = !$('panel').classList.contains('closed')
     $('togglePanel').setAttribute('aria-expanded', String(open))
-    $('togglePanel').textContent = open ? 'Close' : 'Room'
+    $('togglePanel').textContent = open ? T('close') : T('room')
   }
   $('togglePanel').onclick = () => { $('panel').classList.toggle('closed'); panelState() }
   panelState()
@@ -1425,14 +1430,14 @@ async function enterRoom(secret, firstFiles = []) {
   busy = () => !leaving && (moving() || myFiles.size > 0)
   window.addEventListener('pagehide', () => { quiet(room.leave()) })
   $('leave').onclick = async () => {
-    if (moving() && !confirm('A file is still on its way. Leave anyway?')) return
+    if (moving() && !confirm(T('leave_anyway'))) return
     leaving = true
     endCode?.()
     try { sessionStorage.removeItem(KEY) } catch {}
     keep = () => {}
     stopStream('cam')
     stopStream('screen')
-    for (const r of [...recvs.values()]) failRecv(r, 'Cancelled.')
+    for (const r of [...recvs.values()]) failRecv(r, T('cancelled'))
     await Promise.race([room.leave().catch(() => {}), new Promise(r => setTimeout(r, 1500))])
     history.replaceState(null, '', location.pathname + location.search)
     location.reload()

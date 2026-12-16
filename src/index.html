@@ -379,77 +379,77 @@ aside { background: var(--paper); }
 <body>
 
 <section id="landing" hidden>
-  <div id="landveil" hidden aria-hidden="true">Let go.</div>
+  <div id="landveil" hidden aria-hidden="true" data-t="let_go">Let go.</div>
   <div class="top" role="banner"><div class="brand"><span data-poof></span>drop<i>chat</i></div></div>
   <div class="split" role="main">
     <div class="pitch">
-      <h1><span>Send big files.</span><span class="l2">Have a natter.</span><span>Leave no trace.</span></h1>
-      <div class="starts"><button class="primary start" id="start">Start a room <span class="arr">→</span></button></div>
+      <h1><span data-t="h1_files">Send big files.</span><span class="l2" data-t="h1_chat">Have a natter.</span><span data-t="h1_trace">Leave no trace.</span></h1>
+      <div class="starts"><button class="primary start" id="start"><span data-t="start_room">Start a room</span> <span class="arr" aria-hidden="true">→</span></button></div>
       <form class="row" id="joinForm">
-        <input type="text" id="joinInput" placeholder="Room link or code" aria-label="Room link or code" title="Room link or code" autocomplete="off">
-        <button type="submit" title="Join the room">Join</button>
+        <input type="text" id="joinInput" placeholder="Room link or code" aria-label="Room link or code" title="Room link or code" data-t-ph="link_or_code" data-t-al="link_or_code" data-t-ti="link_or_code" autocomplete="off">
+        <button type="submit" title="Join the room" data-t="join" data-t-ti="join_title">Join</button>
       </form>
     </div>
     <div class="art" aria-hidden="true"><i class="s1"></i><i class="s2"></i><i class="s3"></i><i class="s4"></i><i class="s5"></i><div class="poof-big" data-poof></div></div>
   </div>
   <div class="more-info" role="contentinfo">
     <ul class="four">
-      <li class="f1"><b>Files</b><span>Any size</span></li>
-      <li class="f2"><b>Chat</b><span>With everyone in the room</span></li>
-      <li class="f3"><b>Calls</b><span>Video and screen</span></li>
-      <li class="f4"><b>Print</b><span>On a friend’s printer</span></li>
+      <li class="f1"><b data-t="f_files">Files</b><span data-t="f_files_sub">Any size</span></li>
+      <li class="f2"><b data-t="f_chat">Chat</b><span data-t="f_chat_sub">With everyone in the room</span></li>
+      <li class="f3"><b data-t="f_calls">Calls</b><span data-t="f_calls_sub">Video and screen</span></li>
+      <li class="f4"><b data-t="f_print">Print</b><span data-t="f_print_sub">On a friend’s printer</span></li>
     </ul>
-    <footer><span>No account. No upload. No ads.</span> <a href="credits.html">Credits</a> <a href="https://github.com/mmichelli/dropchat">Source</a></footer>
+    <footer><span data-t="no_account">No account. No upload. No ads.</span> <a href="credits.html" data-t="credits">Credits</a> <a href="https://github.com/mmichelli/dropchat" data-t="source">Source</a></footer>
   </div>
 </section>
 
 <section id="room" hidden>
   <header role="banner">
     <div class="brand" role="heading" aria-level="1"><span data-poof></span>drop<i>chat</i></div>
-    <div id="status"><span class="dot" aria-hidden="true"></span><span id="statusLink" aria-hidden="true" hidden></span><span id="statusText">Finding the room…</span></div>
+    <div id="status"><span class="dot" aria-hidden="true"></span><span id="statusLink" aria-hidden="true" hidden></span><span id="statusText" data-t="finding_room">Finding the room…</span></div>
     <div class="tools">
-      <button id="callBtn" title="Video call with everyone in the room">Video call</button>
-      <button id="togglePanel" aria-controls="panel" aria-expanded="true" title="Room details">Room</button>
-      <button id="leave" title="Leave the room">Leave</button>
+      <button id="callBtn" title="Video call with everyone in the room" data-t="video_call" data-t-ti="call_title">Video call</button>
+      <button id="togglePanel" aria-controls="panel" aria-expanded="true" title="Room details" data-t="room" data-t-ti="room_details">Room</button>
+      <button id="leave" title="Leave the room" data-t="leave" data-t-ti="leave_title">Leave</button>
     </div>
   </header>
   <main>
     <div id="chat">
       <div id="videos" hidden></div>
-      <div id="log" role="log" aria-label="Conversation" aria-relevant="additions" tabindex="0"></div>
+      <div id="log" role="log" aria-label="Conversation" data-t-al="conversation" aria-relevant="additions" tabindex="0"></div>
       <div id="allbar" hidden><button id="allBtn" class="primary">Download all</button></div>
-      <div id="dropzone" role="button" tabindex="0" title="Send files">
+      <div id="dropzone" role="button" tabindex="0" title="Send files" data-t-ti="send_files">
         <span class="plus" aria-hidden="true">+</span>
-        <span class="words"><b><span class="can-drag">Drop files here</span><span class="no-drag">Tap to send files</span></b><span class="can-drag">or click to pick some</span></span>
+        <span class="words"><b><span class="can-drag" data-t="drop_here">Drop files here</span><span class="no-drag" data-t="tap_send">Tap to send files</span></b><span class="can-drag" data-t="or_click">or click to pick some</span></span>
       </div>
       <div id="typing"></div>
       <form id="composer">
         <input type="file" id="fileInput" multiple hidden>
-        <input type="text" id="text" placeholder="Say something" autocomplete="off" aria-label="Message">
-        <button class="primary" type="submit" title="Send the message">Send</button>
+        <input type="text" id="text" placeholder="Say something" autocomplete="off" aria-label="Message" data-t-ph="say_something" data-t-al="message">
+        <button class="primary" type="submit" title="Send the message" data-t="send" data-t-ti="send_title">Send</button>
       </form>
       <div id="announce" class="vh" role="status"></div>
-      <div id="dropveil" hidden aria-hidden="true">Let go.</div>
+      <div id="dropveil" hidden aria-hidden="true" data-t="let_go">Let go.</div>
     </div>
-    <aside id="panel" aria-label="Room details">
+    <aside id="panel" aria-label="Room details" data-t-al="room_details">
       <div id="wires" hidden></div>
       <div class="invite">
-        <h2>Room code</h2>
-        <button id="copy" aria-label="Copy the room link" title="Copy the link"><b id="codeText"></b><span id="copied" aria-hidden="true">Copied</span></button>
-        <div class="row"><button id="qrBtn" aria-expanded="false" aria-controls="qr" aria-label="QR code" title="QR code for the link">QR</button><button id="share" title="Share the link" hidden>Share</button></div>
-        <div id="qr" role="img" aria-label="QR code for the room link" hidden></div>
+        <h2 data-t="room_code">Room code</h2>
+        <button id="copy" aria-label="Copy the room link" title="Copy the link" data-t-al="copy_room_link" data-t-ti="copy_link"><b id="codeText"></b><span id="copied" aria-hidden="true" data-t="copied">Copied.</span></button>
+        <div class="row"><button id="qrBtn" aria-expanded="false" aria-controls="qr" aria-label="QR code" title="QR code for the link" data-t-al="qr_code" data-t-ti="qr_title">QR</button><button id="share" title="Share the link" data-t="share" data-t-ti="share_link" hidden>Share</button></div>
+        <div id="qr" role="img" aria-label="QR code for the room link" data-t-al="qr_title" hidden></div>
         <input type="text" id="link" class="vh" readonly tabindex="-1" aria-hidden="true">
       </div>
       <div>
-        <h2>In the room</h2>
-        <div id="me"><span id="meAv"></span><input type="text" id="name" maxlength="32" autocomplete="off" aria-label="Your name" title="Your name" spellcheck="false"><span class="you">you</span></div>
+        <h2 data-t="in_room">In the room</h2>
+        <div id="me"><span id="meAv"></span><input type="text" id="name" maxlength="32" autocomplete="off" aria-label="Your name" title="Your name" data-t-al="your_name" data-t-ti="your_name" spellcheck="false"><span class="you" data-t="you_tag">you</span></div>
         <ul id="people"></ul>
       </div>
       <div class="more">
-        <button id="screenBtn" title="Show your screen to everyone in the room">Show my screen</button>
-        <button id="printerBtn" title="Let the others print on your printer">Share my printer</button>
-        <button id="soundBtn" title="A sound when something arrives in the background">Sound on</button>
-        <a class="note" href="credits.html" target="_blank" rel="noopener">Credits</a>
+        <button id="screenBtn" title="Show your screen to everyone in the room" data-t="show_screen" data-t-ti="screen_title">Show my screen</button>
+        <button id="printerBtn" title="Let the others print on your printer" data-t="share_printer" data-t-ti="printer_title">Share my printer</button>
+        <button id="soundBtn" title="A sound when something arrives in the background" data-t-ti="sound_title">Sound on</button>
+        <a class="note" href="credits.html" target="_blank" rel="noopener" data-t="credits">Credits</a>
       </div>
     </aside>
   </main>

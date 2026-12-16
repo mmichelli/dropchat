@@ -191,6 +191,21 @@ await g.locator('.msg:not(.me)', {hasText: 'kept for later'}).waitFor({timeout: 
 if (await f.getByText('Not sent yet.').count()) fail('reload: the waiting message still says it waits')
 console.log('reload ok')
 
+// 9. The page follows the browser's language, and falls back to English.
+for (const [locale, want] of [['nb-NO', 'nb'], ['pl-PL', 'pl'], ['el-GR', 'el'], ['ja-JP', 'en']]) {
+  const p = await (await browser.newContext({locale})).newPage()
+  p.on('pageerror', e => fail(`page error (${locale}): ${e.message}`))
+  await p.goto(base)
+  if (await p.evaluate(() => document.documentElement.lang) !== want) fail(`language: ${locale} did not give ${want}`)
+  const english = /Start a room/.test(await p.textContent('#start'))
+  if (english !== (want === 'en')) fail(`language: start button in the wrong language for ${locale}`)
+  await p.click('#start')
+  await p.locator('.hero h2').waitFor({timeout: 20000})
+  if (/just you/.test(await p.textContent('.hero h2')) !== (want === 'en')) fail(`language: room in the wrong language for ${locale}`)
+  await p.close()
+}
+console.log('languages ok')
+
 console.log('ALL OK')
 await browser.close(); srv.close(); relay.close?.()
 process.exit(0)
