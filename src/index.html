@@ -179,7 +179,7 @@ iframe.sheet { position: fixed; left: -10000px; top: 0; width: 800px; height: 11
 
 aside { width: 300px; flex: none; border-left: 1px solid var(--line); padding: 20px; display: flex; flex-direction: column; gap: 24px; overflow-y: auto; }
 aside h2 { font: 500 11.5px/1 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin: 0 0 10px; }
-#link { width: 100%; font: 12px var(--mono); }
+aside #link { position: fixed; left: 0; top: 0; width: 1px; height: 1px; min-height: 0; padding: 0; border: 0; opacity: 0; pointer-events: none; }
 .invite { display: flex; flex-direction: column; gap: 10px; }
 .invite .row { display: flex; gap: 8px; }
 .invite .row button { flex: 1; padding: 12px; }
@@ -283,23 +283,25 @@ aside h2 { font: 600 14px/1.2 var(--font); letter-spacing: 0; text-transform: no
 .note { font-size: 14px; line-height: 1.4; }
 aside a.note { color: var(--muted); text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 3px; margin-top: 6px; padding: 4px 0; transition: color .15s, text-decoration-color .15s; }
 aside a.note:hover { color: var(--ink); text-decoration-color: var(--ink); }
-#link { font-size: 13px; }
 #people .nm { font-size: 16px; }
 .more { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
+.more button { white-space: normal; text-align: left; max-width: 100%; line-height: 1.2; border-radius: 20px; }
+aside .row { flex-wrap: wrap; }
 aside button { min-height: 40px; padding: 8px 16px; font-size: 15.5px; }
 aside input[type=text] { min-height: 40px; font-size: 16px; padding: 8px 12px; }
 .invite { gap: 6px; }
 .invite .row { gap: 6px; }
 .invite .row button { flex: none; padding: 8px 16px; }
-aside #copy { align-self: flex-start; display: flex; align-items: center; gap: 10px; min-height: 40px; margin: 0 -8px; padding: 4px 8px; border-radius: 10px; background: transparent; color: var(--ink); }
+aside #copy { position: relative; align-self: flex-start; display: flex; align-items: center; gap: 10px; min-height: 40px; margin: 0 -8px; padding: 4px 8px; border-radius: 10px; background: transparent; color: var(--ink); }
 aside #copy:hover { background: var(--fill); color: var(--ink); }
 aside #copy.done { background: var(--sun); }
 #codeText { display: flex; font: 600 22px var(--mono); letter-spacing: 0; }
 #codeText i { font-style: normal; width: 1.05em; text-align: center; animation: rise .45s var(--ease) backwards; }
 #codeText i.gap { width: .7em; color: var(--muted); }
-#copied { font-size: 13px; font-weight: 600; opacity: 0; translate: -6px 0; transition: opacity .2s, translate .3s var(--ease); }
-#copy.done #copied { opacity: 1; translate: 0 0; }
-#copy.done #codeText i.gap { color: var(--ink); }
+#copied { position: absolute; inset: 0; display: grid; place-items: center; font-size: 15px; font-weight: 600; white-space: normal; line-height: 1.1; opacity: 0; scale: .9; transition: opacity .2s, scale .3s var(--ease); }
+#codeText { transition: opacity .2s; }
+#copy.done #copied { opacity: 1; scale: 1; }
+#copy.done #codeText { opacity: 0; }
 #qrBtn[aria-expanded=true] { background: var(--ink); color: var(--paper); }
 #qr[hidden] { display: none; }
 #qr { animation: rise .4s var(--ease); margin-top: 4px; }
@@ -340,7 +342,7 @@ aside { background: var(--paper); }
 
 #landing .more-info { padding: 0 clamp(20px, 5vw, 64px) 22px; display: flex; flex-direction: column; gap: 22px; }
 #landing .four { list-style: none; margin: 0; padding: 22px 0 0; border-top: 2.5px solid var(--ink); display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px 32px; }
-#landing .four li { display: flex; flex-direction: column; gap: 4px; }
+#landing .four li { display: flex; flex-direction: column; gap: 4px; min-width: 0; overflow-wrap: anywhere; hyphens: auto; }
 #landing .four b { font: 800 clamp(24px, 2.6vw, 34px)/1 var(--display); letter-spacing: -.03em; display: flex; align-items: center; gap: 10px; }
 #landing .four b::before { content: ""; flex: none; width: 16px; height: 16px; background: var(--blue); border-radius: 50%; }
 #landing .four .f2 b::before { background: var(--sun); border-radius: 0; }
@@ -366,7 +368,9 @@ aside { background: var(--paper); }
   aside button, aside input[type=text] { min-height: 44px; }
   aside #name, aside #copy { min-height: 44px; }
   .tile { height: 120px; }
-  header { padding: 10px 14px; gap: 10px; }
+  header { padding: 10px 14px; gap: 8px 10px; }
+  header .tools button { min-height: 44px; padding: 8px 14px; font-size: 16px; }
+  header .tools { flex-wrap: nowrap; max-width: 100%; overflow-x: auto; scrollbar-width: none; }
   #log, #composer { padding-left: 14px; padding-right: 14px; }
   #under { padding: 0 14px; }
   #composer button { padding: 13px 16px; }
