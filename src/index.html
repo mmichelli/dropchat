@@ -198,7 +198,6 @@ aside h2 { font: 500 11.5px/1 var(--mono); letter-spacing: .08em; text-transform
 #people li:hover .av { transform: rotate(180deg); }
 #people .nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
 #people .ms { font: 500 11.5px var(--mono); color: var(--muted); font-variant-numeric: tabular-nums; }
-#name { width: 100%; }
 .note { font-size: 13px; color: var(--muted); margin: 0; }
 
 /* ---------- live transfer card: the file moves as mass from one circle to the other ---------- */
@@ -282,16 +281,47 @@ input[type=text] { font-size: 18px; min-height: 48px; }
 aside { width: 290px; gap: 22px; font-size: 16px; }
 aside h2 { font: 600 14px/1.2 var(--font); letter-spacing: 0; text-transform: none; color: var(--muted); margin-bottom: 8px; }
 .note { font-size: 14px; line-height: 1.4; }
+aside a.note { color: var(--muted); text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 3px; margin-top: 6px; padding: 4px 0; transition: color .15s, text-decoration-color .15s; }
+aside a.note:hover { color: var(--ink); text-decoration-color: var(--ink); }
 #link { font-size: 13px; }
 #people .nm { font-size: 16px; }
 .more { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
 aside button { min-height: 40px; padding: 8px 16px; font-size: 15.5px; }
 aside input[type=text] { min-height: 40px; font-size: 16px; padding: 8px 12px; }
-.invite { gap: 8px; }
-.invite .row button { padding: 8px 16px; }
+.invite { gap: 6px; }
+.invite .row { gap: 6px; }
+.invite .row button { flex: none; padding: 8px 16px; }
+aside #copy { align-self: flex-start; display: flex; align-items: center; gap: 10px; min-height: 40px; margin: 0 -8px; padding: 4px 8px; border-radius: 10px; background: transparent; color: var(--ink); }
+aside #copy:hover { background: var(--fill); color: var(--ink); }
+aside #copy.done { background: var(--sun); }
+#codeText { display: flex; font: 600 22px var(--mono); letter-spacing: 0; }
+#codeText i { font-style: normal; width: 1.05em; text-align: center; animation: rise .45s var(--ease) backwards; }
+#codeText i.gap { width: .7em; color: var(--muted); }
+#copied { font-size: 13px; font-weight: 600; opacity: 0; translate: -6px 0; transition: opacity .2s, translate .3s var(--ease); }
+#copy.done #copied { opacity: 1; translate: 0 0; }
+#copy.done #codeText i.gap { color: var(--ink); }
+#qrBtn[aria-expanded=true] { background: var(--ink); color: var(--paper); }
+#qr[hidden] { display: none; }
+#qr { animation: rise .4s var(--ease); margin-top: 4px; }
 #qr { padding: 8px; border-radius: 10px; }
 #qr svg { width: 104px; height: 104px; }
 .av { width: 28px; height: 28px; font-size: 13px; }
+#me { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; }
+#me:hover .av { transform: rotate(180deg); }
+#meAv { display: contents; }
+aside #name { flex: 1; min-width: 0; min-height: 0; padding: 3px 6px; margin: 0 -6px; border: 0; border-radius: 0; background: transparent; font-weight: 600; font-size: 16px; text-overflow: ellipsis; box-shadow: inset 0 -1.5px 0 var(--line); transition: background .2s, box-shadow .2s; }
+aside #name:hover { box-shadow: inset 0 -1.5px 0 var(--ink); }
+aside #name:focus { border-radius: 7px 7px 0 0; background: var(--card); box-shadow: inset 0 -2px 0 var(--blue); outline: none; }
+#me .you { font-size: 13px; color: var(--muted); }
+#people:empty { display: none; }
+/* The room panel slides; what is in it follows, one piece after the other. */
+main { overflow: hidden; }
+aside { transition: margin-right .5s var(--ease), translate .5s var(--ease), opacity .3s, visibility 0s; }
+aside > * { transition: opacity .4s, translate .5s var(--ease); transition-delay: calc(var(--i, 0) * 55ms + 80ms); }
+aside > :nth-child(2) { --i: 1; } aside > :nth-child(3) { --i: 2; } aside > :nth-child(4) { --i: 3; } aside > :nth-child(5) { --i: 4; }
+aside.closed { margin-right: -291px; translate: 24px 0; opacity: 0; visibility: hidden; pointer-events: none; transition: margin-right .4s var(--ease), translate .4s var(--ease), opacity .25s, visibility 0s .4s; }
+aside.closed > * { opacity: 0; translate: 18px 0; transition-delay: 0s; }
+#togglePanel[aria-expanded=true] { background: var(--ink); color: var(--paper); }
 .tile .who { font: 600 14px var(--font); letter-spacing: 0; text-transform: none; padding: 4px 10px; }
 aside { background: var(--paper); }
 .poof-eyes { transform-origin: 60px 84px; }
@@ -331,8 +361,10 @@ aside { background: var(--paper); }
   /* Phones: the chat always has the whole screen. "Invite" opens the room details as a sheet over it. */
   main { position: relative; }
   aside { position: absolute; inset: 0; z-index: 5; width: auto; border-left: 0; padding-bottom: 32px; }
-  aside.closed { display: none; }
+  aside.closed { margin-right: 0; translate: 0 28px; }
+  aside.closed > * { translate: 0 18px; }
   aside button, aside input[type=text] { min-height: 44px; }
+  aside #name, aside #copy { min-height: 44px; }
   .tile { height: 120px; }
   header { padding: 10px 14px; gap: 10px; }
   #log, #composer { padding-left: 14px; padding-right: 14px; }
@@ -341,7 +373,6 @@ aside { background: var(--paper); }
   .wire .pct { font-size: 96px; }
   aside { border-bottom: 0; }
 }
-@media (min-width: 761px) { #togglePanel { display: none; } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
 </style>
 </head>
@@ -355,8 +386,8 @@ aside { background: var(--paper); }
       <h1><span>Send big files.</span><span class="l2">Have a natter.</span><span>Leave no trace.</span></h1>
       <div class="starts"><button class="primary start" id="start">Start a room <span class="arr">→</span></button></div>
       <form class="row" id="joinForm">
-        <input type="text" id="joinInput" placeholder="Room link or code" aria-label="Room link or code" autocomplete="off">
-        <button type="submit">Go in</button>
+        <input type="text" id="joinInput" placeholder="Room link or code" aria-label="Room link or code" title="Room link or code" autocomplete="off">
+        <button type="submit" title="Join the room">Join</button>
       </form>
     </div>
     <div class="art" aria-hidden="true"><i class="s1"></i><i class="s2"></i><i class="s3"></i><i class="s4"></i><i class="s5"></i><div class="poof-big" data-poof></div></div>
@@ -375,11 +406,11 @@ aside { background: var(--paper); }
 <section id="room" hidden>
   <header role="banner">
     <div class="brand" role="heading" aria-level="1"><span data-poof></span>drop<i>chat</i></div>
-    <div id="status"><span class="dot"></span><span id="statusLink" hidden></span><span id="statusText">Finding the room…</span></div>
+    <div id="status"><span class="dot" aria-hidden="true"></span><span id="statusLink" aria-hidden="true" hidden></span><span id="statusText">Finding the room…</span></div>
     <div class="tools">
-      <button id="callBtn">Video call</button>
-      <button id="togglePanel" aria-controls="panel" aria-expanded="true">Room</button>
-      <button id="leave">Leave</button>
+      <button id="callBtn" title="Video call with everyone in the room">Video call</button>
+      <button id="togglePanel" aria-controls="panel" aria-expanded="true" title="Room details">Room</button>
+      <button id="leave" title="Leave the room">Leave</button>
     </div>
   </header>
   <main>
@@ -387,7 +418,7 @@ aside { background: var(--paper); }
       <div id="videos" hidden></div>
       <div id="log" role="log" aria-label="Conversation" aria-relevant="additions" tabindex="0"></div>
       <div id="allbar" hidden><button id="allBtn" class="primary">Download all</button></div>
-      <div id="dropzone" role="button" tabindex="0">
+      <div id="dropzone" role="button" tabindex="0" title="Send files">
         <span class="plus" aria-hidden="true">+</span>
         <span class="words"><b><span class="can-drag">Drop files here</span><span class="no-drag">Tap to send files</span></b><span class="can-drag">or click to pick some</span></span>
       </div>
@@ -395,7 +426,7 @@ aside { background: var(--paper); }
       <form id="composer">
         <input type="file" id="fileInput" multiple hidden>
         <input type="text" id="text" placeholder="Say something" autocomplete="off" aria-label="Message">
-        <button class="primary" type="submit">Send</button>
+        <button class="primary" type="submit" title="Send the message">Send</button>
       </form>
       <div id="announce" class="vh" role="status"></div>
       <div id="dropveil" hidden aria-hidden="true">Let go.</div>
@@ -403,28 +434,22 @@ aside { background: var(--paper); }
     <aside id="panel" aria-label="Room details">
       <div id="wires" hidden></div>
       <div class="invite">
-        <h2>Bring someone in</h2>
-        <input type="text" id="link" readonly aria-label="Room link">
-        <div class="row"><button id="copy" class="primary">Copy link</button><button id="share" hidden>Share</button></div>
-        <button id="codeBtn">Get a code</button>
-        <div id="code" hidden><b id="codeText"></b><span class="note">Once, within five minutes.</span></div>
-        <div id="qr" role="img" aria-label="QR code for the room link"></div>
+        <h2>Room code</h2>
+        <button id="copy" aria-label="Copy the room link" title="Copy the link"><b id="codeText"></b><span id="copied" aria-hidden="true">Copied</span></button>
+        <div class="row"><button id="qrBtn" aria-expanded="false" aria-controls="qr" aria-label="QR code" title="QR code for the link">QR</button><button id="share" title="Share the link" hidden>Share</button></div>
+        <div id="qr" role="img" aria-label="QR code for the room link" hidden></div>
+        <input type="text" id="link" class="vh" readonly tabindex="-1" aria-hidden="true">
       </div>
       <div>
         <h2>In the room</h2>
+        <div id="me"><span id="meAv"></span><input type="text" id="name" maxlength="32" autocomplete="off" aria-label="Your name" title="Your name" spellcheck="false"><span class="you">you</span></div>
         <ul id="people"></ul>
       </div>
-      <div>
-        <h2><label for="name">Your name</label></h2>
-        <input type="text" id="name" maxlength="32" autocomplete="off">
-      </div>
       <div class="more">
-        <button id="screenBtn">Show my screen</button>
-        <button id="printerBtn">Share my printer</button>
-        <button id="soundBtn">Sound on</button>
-        <p class="note">Others can ask it to print PDFs and pictures. You press Print.</p>
-        <p class="note">Anyone with the link can join. Close the page and it’s all gone.</p>
-        <p class="note"><a href="credits.html" target="_blank" rel="noopener">Credits</a></p>
+        <button id="screenBtn" title="Show your screen to everyone in the room">Show my screen</button>
+        <button id="printerBtn" title="Let the others print on your printer">Share my printer</button>
+        <button id="soundBtn" title="A sound when something arrives in the background">Sound on</button>
+        <a class="note" href="credits.html" target="_blank" rel="noopener">Credits</a>
       </div>
     </aside>
   </main>

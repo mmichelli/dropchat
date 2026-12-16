@@ -72,6 +72,7 @@ const avatar = (id, name) => {
   av.className = 'av s' + (hash(id + 'shape') % 5)
   av.style.background = colorOf(id)
   av.textContent = (name || '?').trim()[0]?.toUpperCase() || '?'
+  av.setAttribute('aria-hidden', 'true') // the name stands beside it
   return av
 }
 const pick = a => a[Math.floor(Math.random() * a.length)]
@@ -160,6 +161,9 @@ function showLanding() {
 }
 
 async function enterRoom(secret, firstFiles = []) {
+  // Phones start with the chat; the first screen there already has "Copy the link".
+  const phone = matchMedia('(max-width: 760px)')
+  if (phone.matches) $('panel').classList.add('closed')
   $('room').hidden = false
   const link = location.href.split('#')[0] + '#' + secret
   $('link').value = link
@@ -295,7 +299,7 @@ async function enterRoom(secret, firstFiles = []) {
       li.append(avatar(id, name), el('span', 'nm', label), el('span', 'ms', ms))
       ul.append(li)
     }
-    row(myId, myName, myName + ' (you)', '')
+    $('meAv').replaceChildren(avatar(myId, myName))
     for (const [id, p] of peers) row(id, p.name, p.name, '')
     refreshStatus()
   }
@@ -339,7 +343,7 @@ async function enterRoom(secret, firstFiles = []) {
     }
     renderPeople()
     hero.remove()
-    if (peers.size === 1) { $('panel').classList.add('closed'); panelState() } // phones: show the chat once someone is here
+    if (peers.size === 1 && phone.matches) { $('panel').classList.add('closed'); panelState() } // phones: show the chat once someone is here
     quiet(A.hello.send({name: myName}, {target: peerId}))
     for (const f of myFiles.values()) quiet(A.offer.send(f.info, {target: peerId}))
     if (sharingPrinter) quiet(A.printer.send({on: true}, {target: peerId}))
@@ -598,7 +602,7 @@ async function enterRoom(secret, firstFiles = []) {
     const num = el('span', null, '0')
     pct.append(num, el('sup', null, '%'))
     const fname = el('div', 'fname', fileName)
-    const meta = el('div', 'meta', 'Off we go…')
+    const meta = el('div', 'meta', 'Starting…')
     const keep = el('div', 'keep', 'Keep this page open.')
     node.append(stage, names, pct, fname, meta, keep)
     host.append(node)
@@ -619,7 +623,7 @@ async function enterRoom(secret, firstFiles = []) {
       done(ok, text) {
         node.classList.add(ok ? 'ok' : 'bad')
         if (ok) place(1)
-        pct.textContent = ok ? 'Sorted.' : 'Stopped.'
+        pct.textContent = ok ? 'Done.' : 'Stopped.'
         meta.textContent = text
         announce(ok ? `${fileName} ${sending ? 'was delivered' : 'has arrived'}.` : `${fileName} stopped. ${text}`)
         keep.textContent = ok ? '' : 'It didn’t make it.'
@@ -674,7 +678,7 @@ async function enterRoom(secret, firstFiles = []) {
       const info = {id: crypto.randomUUID(), name: file.name || 'file', size: file.size, type: file.type || ''}
       const {card, acts} = fileCard(bubble('', true, Date.now()), info)
       const state = el('span', 'state', idleText())
-      const remove = el('button', 'quiet', 'Remove')
+      const remove = el('button', 'quiet', 'Take back')
       acts.append(state, remove)
       const entry = {file, info, card, state, idle: true, printRow: el('div', 'printrow')}
       card.append(entry.printRow)
@@ -888,7 +892,7 @@ async function enterRoom(secret, firstFiles = []) {
           save.hidden = false
           r.wire.done(ok, ok ? (r.after ? 'Ready to print.' : 'It’s all yours.') : text)
           if (r.after) { r.ui(ok ? '' : text, ok ? '' : 'bad'); return r.after(ok, text, url) }
-          save.textContent = ok ? 'Download again' : ctl.partial ? 'Carry on' : 'Try again'
+          save.textContent = ok ? 'Download again' : ctl.partial ? 'Resume' : 'Try again'
           r.ui(ctl.partial && info.size ? `${text} ${Math.floor((r.got / info.size) * 100)}% is kept.` : text, ok ? 'ok' : 'bad')
           if (ok) ctl.done = true
           renderAll()
@@ -914,7 +918,7 @@ async function enterRoom(secret, firstFiles = []) {
       cancel.hidden = false
       pr.row.hidden = false
       pr.set(info.size ? from / info.size : 0)
-      r.ui(from ? 'Carrying on…' : 'Off we go…')
+      r.ui(from ? 'Resuming…' : 'Starting…')
       A.want.send({id: info.id, t, from}, {target: peerId}).catch(() => failRecv(r, 'Couldn’t reach the sender.', false, true))
       return r
     }
@@ -1004,7 +1008,7 @@ async function enterRoom(secret, firstFiles = []) {
         r.got += bytes.byteLength
         r.gates--
         r.progress(r.got)
-        if (r.got > r.info.size) failRecv(r, 'Something odd came through, so we stopped.')
+        if (r.got > r.info.size) failRecv(r, 'The file arrived damaged.')
         else settleRecv(r)
       })
       .catch(() => { r.broken = true; failRecv(r, 'Couldn’t save it. Is your disk full?') })
@@ -1146,8 +1150,8 @@ async function enterRoom(secret, firstFiles = []) {
     const box = el('div', 'printjob')
     const line = el('div', 'state', `${who} would like this printed on your printer.`)
     const acts = el('div', 'acts')
-    const yes = el('button', 'primary', 'Get it ready')
-    const no = el('button', null, 'No thanks')
+    const yes = el('button', 'primary', 'Accept')
+    const no = el('button', null, 'Decline')
     acts.append(yes, no)
     box.append(line, acts)
     ctl.card.append(box)
@@ -1201,7 +1205,7 @@ async function enterRoom(secret, firstFiles = []) {
         go.onclick = () => {
           const shown = printSheet(frame, url)
           line.textContent = shown ? 'Did it come out of the printer?' : 'Opened in a new tab. Did it print?'
-          const done = el('button', 'primary', 'Yes, it printed')
+          const done = el('button', 'primary', 'It printed')
           const again = el('button', null, 'Print again')
           const fail = el('button', null, 'It didn’t print')
           acts.replaceChildren(done, again, fail)
@@ -1274,6 +1278,7 @@ async function enterRoom(secret, firstFiles = []) {
     media.playsInline = true
     media.muted = !!muted
     media.srcObject = stream
+    media.setAttribute('aria-label', tileLabel(peerId, kind))
     if (hasVideo && !muted) media.controls = true
     const who = el('div', 'who', tileLabel(peerId, kind))
     if (hasVideo) node.append(media, who)
@@ -1359,14 +1364,21 @@ async function enterRoom(secret, firstFiles = []) {
 
   $('copy').onclick = async () => {
     try { await navigator.clipboard.writeText(link) } catch { $('link').select(); document.execCommand?.('copy') }
-    $('copy').textContent = 'Copied ✓'
-    setTimeout(() => { $('copy').textContent = 'Copy link' }, 1500)
+    $('copy').classList.add('done')
+    announce('Copied')
+    setTimeout(() => $('copy').classList.remove('done'), 1500)
   }
   $('link').onfocus = () => $('link').select()
   if (share) { $('share').hidden = false; $('share').onclick = share }
-  // A code for one's own other device: good once, for five minutes.
+  // The code is what shows. A click on it copies the link; the QR code opens on demand.
+  // A code is good once, for five minutes; then the next takes its place.
+  $('qrBtn').onclick = () => {
+    $('qr').hidden = !$('qr').hidden
+    $('qrBtn').setAttribute('aria-expanded', String(!$('qr').hidden))
+    if (!$('qr').hidden) $('qr').scrollIntoView({block: 'nearest'})
+  }
   let endCode = null
-  $('codeBtn').onclick = async () => {
+  async function makeCode() {
     if (endCode) return
     endCode = () => {}
     const code = newCode()
@@ -1380,25 +1392,28 @@ async function enterRoom(secret, firstFiles = []) {
       used = true // an arrival reported after the end gets nothing
       quiet(r.leave())
       endCode = null
-      $('code').hidden = true
-      $('codeBtn').hidden = false
+      $('codeText').replaceChildren()
+      $('copy').setAttribute('aria-label', 'Copy the room link')
+      if (!leaving) makeCode()
     }
     r.onPeerJoin(({peerId}) => {
       if (used) return
       used = true
       quiet(key.send(secret, {target: peerId})).then(() => setTimeout(() => endCode?.(), 3000))
     })
-    $('codeText').textContent = code.slice(0, 4) + '-' + code.slice(4)
-    $('code').hidden = false
-    $('codeBtn').hidden = true
+    $('copy').setAttribute('aria-label', `${code.slice(0, 4)}-${code.slice(4)}. Copy the room link`)
+    $('codeText').replaceChildren(...[...code.slice(0, 4), '-', ...code.slice(4)].map((c, i) => {
+      const n = el('i', c === '-' ? 'gap' : null, c)
+      n.style.animationDelay = i * 45 + 'ms'
+      return n
+    }))
   }
+  makeCode()
   function panelState() {
-    const open = getComputedStyle($('panel')).display !== 'none'
+    const open = !$('panel').classList.contains('closed')
     $('togglePanel').setAttribute('aria-expanded', String(open))
     $('togglePanel').textContent = open ? 'Close' : 'Room'
   }
-  // Phones start with the chat; the first screen there already has "Copy the link".
-  if (matchMedia('(max-width: 760px)').matches) $('panel').classList.add('closed')
   $('togglePanel').onclick = () => { $('panel').classList.toggle('closed'); panelState() }
   panelState()
 
