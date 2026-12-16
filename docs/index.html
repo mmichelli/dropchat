@@ -279,19 +279,21 @@ input[type=text] { font-size: 18px; min-height: 48px; }
 .file .size { font: 500 15px var(--font); }
 .file .state, .sendrow { font-size: 16px; }
 .bar { height: 10px; border-radius: 5px; }
-aside { width: 330px; }
-aside h2 { font: 700 20px/1.2 var(--display); letter-spacing: -.01em; text-transform: none; color: var(--ink); }
-.note { font-size: 15.5px; line-height: 1.4; }
-#link { font-size: 14px; }
-#people .nm { font-size: 18px; }
-.more { display: flex; flex-direction: column; gap: 12px; align-items: flex-start; }
+aside { width: 290px; gap: 22px; font-size: 16px; }
+aside h2 { font: 600 14px/1.2 var(--font); letter-spacing: 0; text-transform: none; color: var(--muted); margin-bottom: 8px; }
+.note { font-size: 14px; line-height: 1.4; }
+#link { font-size: 13px; }
+#people .nm { font-size: 16px; }
+.more { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
+aside button { min-height: 40px; padding: 8px 16px; font-size: 15.5px; }
+aside input[type=text] { min-height: 40px; font-size: 16px; padding: 8px 12px; }
+.invite { gap: 8px; }
+.invite .row button { padding: 8px 16px; }
+#qr { padding: 8px; border-radius: 10px; }
+#qr svg { width: 104px; height: 104px; }
+.av { width: 28px; height: 28px; font-size: 13px; }
 .tile .who { font: 600 14px var(--font); letter-spacing: 0; text-transform: none; padding: 4px 10px; }
-aside { background: var(--sun); border-left: 0; }
-aside .note { color: var(--ink); }
-aside input[type=text] { border-color: transparent; }
-aside button:not(.primary) { background: var(--card); }
-aside button:not(.primary):hover { background: var(--ink); }
-#qr { border-color: transparent; }
+aside { background: var(--paper); }
 .poof-eyes { transform-origin: 60px 84px; }
 .hero { max-width: 520px; margin: 0 auto; padding: 8px 10px 20px; }
 .hero .poof-wave { width: 56px; }
@@ -330,6 +332,7 @@ aside button:not(.primary):hover { background: var(--ink); }
   main { position: relative; }
   aside { position: absolute; inset: 0; z-index: 5; width: auto; border-left: 0; padding-bottom: 32px; }
   aside.closed { display: none; }
+  aside button, aside input[type=text] { min-height: 44px; }
   .tile { height: 120px; }
   header { padding: 10px 14px; gap: 10px; }
   #log, #composer { padding-left: 14px; padding-right: 14px; }
