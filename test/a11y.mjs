@@ -12,7 +12,7 @@ const shots = process.argv[2] || '/tmp/shots'
 mkdirSync(shots, {recursive: true})
 startRelay(7457)
 const srv = createServer((q, s) => { s.setHeader('content-type', 'text/html'); s.end(readFileSync('dist/index.html')) }).listen(7458)
-const base = 'http://localhost:7458/?relay=ws://localhost:7457'
+const base = 'http://localhost:7458/?ask&relay=ws://localhost:7457'
 const browser = await chromium.launch()
 const mk = async (hash, opts = {}) => {
   const ctx = await browser.newContext({viewport: {width: 1200, height: 760}, acceptDownloads: true, ...opts})

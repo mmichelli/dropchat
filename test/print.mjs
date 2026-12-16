@@ -19,7 +19,7 @@ writeFileSync(shots + '/page.pdf', pdf)
 writeFileSync(shots + '/fake.pdf', 'not really a pdf')
 
 const browser = await chromium.launch()
-const url = 'http://localhost:7468/?relay=ws://localhost:7467#printroom-abc123-xyz789'
+const url = 'http://localhost:7468/?ask&relay=ws://localhost:7467#printroom-abc123-xyz789'
 const mk = async name => {
   const ctx = await browser.newContext({viewport: {width: 1200, height: 800}})
   const p = await ctx.newPage()

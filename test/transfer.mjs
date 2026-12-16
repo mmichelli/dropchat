@@ -20,7 +20,7 @@ writeFileSync(shots + '/long.bin', randomBytes(40 * MB))
 writeFileSync(shots + '/keep.bin', randomBytes(24 * MB))
 
 const browser = await chromium.launch()
-const url = 'http://localhost:7488/?relay=ws://localhost:7487#orderroom-abc123-xyz789'
+const url = 'http://localhost:7488/?ask&relay=ws://localhost:7487#orderroom-abc123-xyz789'
 const mk = async (name, slow) => {
   const ctx = await browser.newContext({viewport: {width: 1200, height: 800}})
   const p = await ctx.newPage()

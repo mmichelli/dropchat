@@ -23,7 +23,7 @@ for (const [name, size] of [['one.bin', 3 * MB], ['two.bin', 5 * MB + 7], ['thre
 }
 
 const browser = await chromium.launch()
-const base = 'http://localhost:7508/?relay=ws://localhost:7507'
+const base = 'http://localhost:7508/?ask&relay=ws://localhost:7507'
 const mk = async (opts = {}) => {
   const ctx = await browser.newContext(opts.phone ? {...devices['iPhone 13']} : {viewport: {width: 1200, height: 800}})
   const p = await ctx.newPage()
@@ -191,6 +191,21 @@ await g.goto(await f.inputValue('#link'))
 await g.locator('.msg:not(.me)', {hasText: 'kept for later'}).waitFor({timeout: 30000})
 if (await f.getByText('Not sent yet.').count()) fail('reload: the waiting message still says it waits')
 console.log('reload ok')
+
+// Just two people, and no ?ask in the address: the file comes by itself.
+const plain = base.replace('?ask&', '?')
+const h = await mk()
+await h.goto(plain)
+await h.click('#start')
+const i = await mk()
+await i.goto(await h.inputValue('#link'))
+await h.locator('.sys.arrive').waitFor({timeout: 30000})
+const [dl] = await Promise.all([i.waitForEvent('download', {timeout: 30000}), h.setInputFiles('#fileInput', shots + '/one.bin')])
+if (dl.suggestedFilename() !== 'one.bin') fail('by itself: wrong file ' + dl.suggestedFilename())
+if (sha(readFileSync(await dl.path())) !== sha(files['one.bin'])) fail('by itself: the bytes differ')
+await i.locator('.file', {hasText: 'one.bin'}).getByRole('button', {name: 'Download again'}).waitFor({timeout: 5000})
+await h.close(); await i.close()
+console.log('two people, no button ok')
 
 // 9. The page follows the browser's language, and falls back to English.
 for (const [locale, want] of [['nb-NO', 'nb'], ['pl-PL', 'pl'], ['el-GR', 'el'], ['ja-JP', 'en']]) {

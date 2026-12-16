@@ -14,7 +14,7 @@ writeFileSync(big, randomBytes(180 * 1024 * 1024 + 12345))
 const sha = p => createHash('sha256').update(readFileSync(p)).digest('hex')
 
 const browser = await chromium.launch({args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream']})
-const url = 'http://localhost:7448/?relay=ws://localhost:7447#testroom-abc123-xyz789'
+const url = 'http://localhost:7448/?ask&relay=ws://localhost:7447#testroom-abc123-xyz789'
 const mk = async (opts = {}) => {
   const ctx = await browser.newContext({viewport: {width: 1200, height: 760}, acceptDownloads: true, ...opts})
   const p = await ctx.newPage()
@@ -73,7 +73,7 @@ await c.screenshot({path: shots + '/c.png'})
 await b.close()
 await a.waitForFunction(() => [...document.querySelectorAll('.sys')].some(n => /left\./.test(n.textContent)), null, {timeout: 30000}).then(() => console.log('leave notice ok'))
 const l = await mk(); await l.goto('http://localhost:7448/'); await l.reload(); await l.screenshot({path: shots + '/landing.png'})
-const d = await mk(); await d.goto('http://localhost:7448/?relay=ws://localhost:7447'); await d.reload()
+const d = await mk(); await d.goto('http://localhost:7448/?ask&relay=ws://localhost:7447'); await d.reload()
 await d.evaluate(() => { const dt = new DataTransfer(); dt.items.add(new File(['start'], 'start.txt')); for (const t of ['dragenter', 'dragover', 'drop']) window.dispatchEvent(new DragEvent(t, {dataTransfer: dt, bubbles: true, cancelable: true})) })
 await d.locator('#room .file .name', {hasText: 'start.txt'}).waitFor({timeout: 10000}); console.log('landing drop ok:', (await d.evaluate(() => location.hash)).length > 10)
 await browser.close(); srv.close(); process.exit(0)

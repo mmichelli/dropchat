@@ -4,6 +4,8 @@ import {T, Tn, lang, localise} from './i18n.js'
 
 const APP_ID = 'dropchat.app/v1'
 const PIECE = 2 * 1024 * 1024 // bytes per transfer piece; bounds memory use on both sides
+const AUTO_MAX = 200 * 1024 * 1024 // a file that downloads by itself is held in memory until it is whole
+const ASK = new URLSearchParams(location.search).has('ask')
 const PRINT_MAX = 200 * 1024 * 1024 // a file to print is held in memory on the printer's side
 const $ = id => document.getElementById(id)
 const el = (tag, cls, text) => {
@@ -856,6 +858,9 @@ async function enterRoom(secret, firstFiles = []) {
     offerCards.set(info.id, ctl)
     renderAll()
     if (document.hidden) flashTitle()
+    // Just the two of you: the file is meant for you, so it comes without asking, if memory can hold it.
+    // (?ask in the address keeps the Download button.)
+    if (!ASK && peers.size === 1 && info.size <= AUTO_MAX) queueMicrotask(() => { if (!ctl.done && !ctl.away && peers.has(peerId)) ctl.pull(memorySink(info)) })
 
     cancel.onclick = () => {
       const r = [...recvs.values()].find(r => r.info.id === info.id)

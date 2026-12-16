@@ -22,7 +22,7 @@ writeFileSync(shots + '/full.bin', randomBytes(20 * MB))
 writeFileSync(shots + '/dot.png', Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64'))
 
 const browser = await chromium.launch({args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream']})
-const url = 'http://localhost:7498/?relay=ws://localhost:7497#threeroom-abc123-xyz789'
+const url = 'http://localhost:7498/?ask&relay=ws://localhost:7497#threeroom-abc123-xyz789'
 const mk = async name => {
   const ctx = await browser.newContext({viewport: {width: 1200, height: 800}})
   const p = await ctx.newPage()

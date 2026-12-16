@@ -13,6 +13,7 @@ No server of its own: public Nostr relays only introduce the browsers to each ot
 - `node test/jobs.mjs` runs the points where a first-time user used to get stuck: alone on a phone, coming in by a link, several files at once, a connection that drops mid-file, a link to an empty room, a sound for what arrives in a background tab, a code in place of the link, and a reload.
 - `npm test` builds and runs those five. GitHub runs it, and the specification, on every push to `printer`.
 - The page follows the browser's language. `src/i18n/en.json` holds every text; each other file there is one language (38, covering Europe), and the build refuses a file that lacks an entry or changes a `{placeholder}`. The translations were written by machine and not yet read by native speakers.
+- With two people in a room a file up to 200 MB downloads by itself; with more, or above that size, the receiver presses Download. `?ask` in the address always keeps the button (the tests use it).
 - Append `?relay=wss://your-relay.example` to use your own Nostr relay instead of the public ones.
 
 Limits: no TURN relay, so two people behind strict networks may fail to connect. Firefox and Safari hold a
