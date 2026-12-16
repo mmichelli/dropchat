@@ -1236,6 +1236,7 @@ async function enterRoom(secret, firstFiles = []) {
 
   const zone = $('dropzone')
   zone.onclick = () => $('fileInput').click()
+  $('attach').onclick = () => $('fileInput').click()
   zone.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); $('fileInput').click() } }
   $('fileInput').onchange = () => {
     offerFiles([...$('fileInput').files])

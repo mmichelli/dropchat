@@ -247,8 +247,10 @@ aside #link { position: fixed; left: 0; top: 0; width: 1px; height: 1px; min-hei
 #dropzone.over { background: var(--blue); border-color: var(--blue); color: #fff; transform: scale(1.01); }
 #dropzone.over .plus { background: var(--sun); color: var(--ink); }
 #dropzone.over .words > span { color: #fff; }
-.no-drag { display: none; }
-@media (hover: none) { .can-drag { display: none; } .no-drag { display: inline; } }
+/* Touch screens have nothing to drag: a round + beside the message field takes the drop zone's place. */
+#composer #attach { display: none; -webkit-tap-highlight-color: transparent; flex: none; width: 48px; height: 48px; min-height: 0; padding: 0 0 3px; border-radius: 50%; background: var(--blue); color: #fff; font: 500 30px/1 var(--display); }
+#composer #attach:active { transform: scale(.92) rotate(90deg); }
+@media (hover: none) { #dropzone { display: none; } #composer #attach { display: grid; place-items: center; } }
 #allbar { margin: 0 20px 10px; display: flex; }
 #allbar button { flex: 1; padding: 12px; }
 @media (max-height: 560px) { #dropzone { padding: 8px 14px; } #dropzone .plus { width: 36px; height: 36px; font-size: 24px; } #dropzone .words > span { display: none; } #dropzone b { font-size: 18px; } }
@@ -422,11 +424,12 @@ aside { background: var(--paper); }
       <div id="allbar" hidden><button id="allBtn" class="primary">Download all</button></div>
       <div id="dropzone" role="button" tabindex="0" title="Send files" data-t-ti="send_files">
         <span class="plus" aria-hidden="true">+</span>
-        <span class="words"><b><span class="can-drag" data-t="drop_here">Drop files here</span><span class="no-drag" data-t="tap_send">Tap to send files</span></b><span class="can-drag" data-t="or_click">or click to pick some</span></span>
+        <span class="words"><b><span data-t="drop_here">Drop files here</span></b><span data-t="or_click">or click to pick some</span></span>
       </div>
       <div id="typing"></div>
       <form id="composer">
         <input type="file" id="fileInput" multiple hidden>
+        <button type="button" id="attach" aria-label="Send files" title="Send files" data-t-al="send_files" data-t-ti="send_files"><span aria-hidden="true">+</span></button>
         <input type="text" id="text" placeholder="Say something" autocomplete="off" aria-label="Message" data-t-ph="say_something" data-t-al="message">
         <button class="primary" type="submit" title="Send the message" data-t="send" data-t-ti="send_title">Send</button>
       </form>
