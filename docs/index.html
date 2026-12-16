@@ -78,6 +78,9 @@ input[type=text]::placeholder { color: var(--muted); }
 /* ---------- mascot: a deadpan drop ---------- */
 .poof { display: block; width: 100%; height: auto; overflow: visible; }
 .poof-eyes { animation: blink 5s infinite; transform-origin: 60px 80px; }
+/* Dark eyes on the yellow ghost, light ones on the blue. */
+.poof-pupils circle { fill: var(--eye, var(--ink)); }
+.brand [data-poof], .hero .poof-wave { --eye: var(--card); }
 .poof-pupils { animation: look 7s var(--ease) infinite; }
 @keyframes blink { 0%, 95%, 100% { transform: scaleY(1); } 97.5% { transform: scaleY(.08); } }
 @keyframes look { 0%, 30% { transform: translate(0, 0); } 36%, 58% { transform: translate(-7px, 1px); } 64%, 86% { transform: translate(6px, -2px); } 92%, 100% { transform: translate(0, 0); } }
