@@ -18,12 +18,13 @@ const pick = () => {
 export const lang = pick()
 const d = dicts[lang] || {}
 const fill = (s, v) => (v ? s.replace(/\{(\w+)\}/g, (_, n) => v[n] ?? '') : s)
-export const T = (k, v) => fill(d[k] ?? en[k] ?? k, v)
+const own = (o, k) => (Object.hasOwn(o, k) && typeof o[k] === 'string' ? o[k] : null)
+export const T = (k, v) => fill(own(d, k) ?? own(en, k) ?? String(k), v)
 // For a count: the language's own plural form if it has one, else the general one.
 const plural = new Intl.PluralRules(lang)
 export const Tn = (k, n, v) => {
-  const own = `${k}_${plural.select(n)}`
-  return T(d[own] != null ? own : `${k}_other`, {n, ...v})
+  const form = `${k}_${plural.select(n)}`
+  return T(own(d, form) != null ? form : `${k}_other`, {n, ...v})
 }
 export const localise = () => {
   document.documentElement.lang = lang
