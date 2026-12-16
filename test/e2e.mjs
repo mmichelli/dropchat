@@ -62,6 +62,12 @@ await dl2.saveAs(shots + '/empty.out'); console.log('empty ok:', statSync(shots 
 await a.click('#callBtn')
 await b.waitForSelector('.tile video', {timeout: 20000})
 await b.waitForFunction(() => document.querySelector('.tile video')?.videoWidth > 0, null, {timeout: 20000}).then(() => console.log('call video ok'), () => console.log('call video: no frames'))
+// the other side is asked in, and then each sees the other; one's own picture is mirrored
+await b.locator('#callBtn.ring', {hasText: 'Join call'}).click({timeout: 5000})
+await a.waitForFunction(() => [...document.querySelectorAll('.tile:not(.mirror) video')].some(v => v.videoWidth > 0), null, {timeout: 20000}).then(() => console.log('call both ways ok'), () => { console.log('FAIL: call is one way'); process.exit(1) })
+if (await b.locator('.tile.mirror video').count() !== 1) { console.log('FAIL: own picture not mirrored'); process.exit(1) }
+await b.click('#callBtn')
+await a.waitForFunction(() => !document.querySelector('.tile:not(.mirror)'), null, {timeout: 10000})
 await a.screenshot({path: shots + '/a.png'}); await b.screenshot({path: shots + '/b.png'})
 await a.click('#callBtn')
 await b.waitForSelector('#videos', {state: 'hidden', timeout: 10000}).then(() => console.log('call end ok'))

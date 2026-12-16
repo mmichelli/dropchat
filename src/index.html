@@ -128,6 +128,9 @@ main { flex: 1; min-height: 0; display: flex; }
 #videos { display: flex; gap: 10px; padding: 12px 20px; overflow-x: auto; border-bottom: 1px solid var(--line); }
 .tile { position: relative; flex: none; height: 180px; aspect-ratio: 16/10; background: var(--ink); border-radius: 14px; overflow: hidden; }
 .tile.big { height: min(54vh, 520px); }
+.tile.mirror video { transform: scaleX(-1); }
+#callBtn.ring { background: var(--blue); color: #fff; animation: ring 1.6s ease-in-out infinite; }
+@keyframes ring { 50% { box-shadow: 0 0 0 7px rgb(31 60 255 / .18); } }
 .tile video { width: 100%; height: 100%; object-fit: contain; display: block; }
 .tile .who { position: absolute; left: 8px; top: 8px; font: 500 11px var(--mono); letter-spacing: .04em; text-transform: uppercase; color: var(--ink); background: var(--sun); padding: 3px 8px; border-radius: 999px; }
 .tile.audio { background: var(--pink); display: grid; place-items: center; aspect-ratio: auto; height: 72px; padding: 0 20px; font: 700 16px var(--display); }

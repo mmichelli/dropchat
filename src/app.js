@@ -262,6 +262,7 @@ async function enterRoom(secret, firstFiles = []) {
   // Reasons that travel between people go as keys, so each reads them in their own language.
   const said = why => (typeof why === 'string' && why[0] === '@' ? T(why.slice(1)) : String(why || ''))
   const localStreams = {cam: null, screen: null}
+  const tiles = new Map() // `${peerId}:${kind}` -> {node, who, gen}
   const gens = {cam: 0, screen: 0} // the number of the current call / screen share
   let genCount = 0
 
@@ -1276,14 +1277,13 @@ async function enterRoom(secret, firstFiles = []) {
   // that says it stopped, so the receiver ignores a stream whose number has already stopped,
   // and a "stopped" message never removes a newer stream.
   const stopped = new Map() // `${peerId}:${kind}` -> highest number known to have stopped
-  const tiles = new Map() // `${peerId}:${kind}` -> {node, who, gen}
   const tileLabel = (peerId, kind) => `${peerId === 'me' ? T('you') : nameOf(peerId)}${kind === 'screen' ? ' · ' + T('screen') : ''}`
 
   function addTile(peerId, kind, stream, muted, gen = 0) {
     const key = `${peerId}:${kind}`
     removeTile(key)
     const hasVideo = stream.getVideoTracks().length > 0
-    const node = el('div', 'tile' + (kind === 'screen' && peerId !== 'me' ? ' big' : '') + (hasVideo ? '' : ' audio'))
+    const node = el('div', 'tile' + (kind === 'screen' && peerId !== 'me' ? ' big' : '') + (hasVideo ? '' : ' audio') + (peerId === 'me' && kind === 'cam' ? ' mirror' : ''))
     const media = el(hasVideo ? 'video' : 'audio')
     media.autoplay = true
     media.playsInline = true
@@ -1298,6 +1298,7 @@ async function enterRoom(secret, firstFiles = []) {
     $('videos').hidden = false
     tiles.set(key, {node, who, gen})
     media.play?.().catch(() => {})
+    renderMediaButtons()
   }
   function removeTile(key) {
     const t = tiles.get(key)
@@ -1305,6 +1306,7 @@ async function enterRoom(secret, firstFiles = []) {
     t.node.remove()
     tiles.delete(key)
     $('videos').hidden = tiles.size === 0
+    renderMediaButtons()
   }
 
   room.onPeerStream((stream, {peerId, metadata}) => {
@@ -1358,8 +1360,11 @@ async function enterRoom(secret, firstFiles = []) {
     renderMediaButtons()
   }
   function renderMediaButtons() {
-    $('callBtn').textContent = localStreams.cam ? T('hang_up') : T('video_call')
+    // Someone is in a call and you are not: the button asks you in.
+    const ringing = !localStreams.cam && [...tiles.keys()].some(k => k.endsWith(':cam') && !k.startsWith('me:'))
+    $('callBtn').textContent = localStreams.cam ? T('hang_up') : ringing ? T('join_call') : T('video_call')
     $('callBtn').classList.toggle('on', !!localStreams.cam)
+    $('callBtn').classList.toggle('ring', ringing)
     $('screenBtn').textContent = localStreams.screen ? T('stop_screen') : T('show_screen')
     $('screenBtn').classList.toggle('on', !!localStreams.screen)
     // Nobody to call or show anything to while alone.
